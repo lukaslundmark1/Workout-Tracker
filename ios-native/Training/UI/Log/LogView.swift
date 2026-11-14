@@ -144,7 +144,7 @@ struct TimerButton: View {
             Button { onFinish() } label: {
                 HStack(spacing: 5) { Image(systemName: "checkmark"); Text(Fmt.mins(end - s.start)) }.foregroundStyle(Color.green)   // (toolbars drop a Label's text)
             }
-            .font(.rounded(15)).monospacedDigit()
+            .numFont(16, .heavy)
             .accessibilityLabel("Workout finished, tap to change duration")
         } else if s != nil {
             // Running: tap to pause; paused: tap to carry on. (Finish workout ends it.)
@@ -162,7 +162,7 @@ struct TimerButton: View {
                     // ticks when the shown second changes (counted from the start), not every second from whenever it appeared;
                     // paused, it doesn't tick at all
                     TimelineView(.periodic(from: Date(timeIntervalSince1970: (s?.start ?? 0) / 1000), by: paused ? 86_400 : 1)) { _ in
-                        Text(Fmt.dur(store.elapsed(day, g))).font(.rounded(15)).monospacedDigit()
+                        Text(Fmt.dur(store.elapsed(day, g))).numFont(16, .heavy)
                             .foregroundStyle(paused ? Color.label2 : Color.primary)
                     }
                 }
@@ -170,7 +170,7 @@ struct TimerButton: View {
             .accessibilityLabel(paused ? "Timer paused, tap to carry on" : "Session time, tap to pause")
         } else {
             Button { store.startTimer(day, g) } label: { HStack(spacing: 5) { Image(systemName: "timer"); Text("Start") } }
-                .font(.rounded(15))
+                .numFont(16, .bold)
                 .accessibilityLabel("Start session timer")
         }
     }
@@ -250,9 +250,11 @@ struct LogPage: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(m.prevK.map { "Last time · \(Fmt.short($0))" } ?? "Last time")
                             .font(.system(size: 13, weight: .medium)).foregroundStyle(Color.label2)
-                        Text(m.prevK != nil ? u.compact(m.prevSets) : "No earlier sessions")
-                            .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.primary).monospacedDigit()
-                            .multilineTextAlignment(.leading)
+                        Group {
+                            if m.prevK != nil { NumText(text: u.compact(m.prevSets), size: 21, weight: .heavy) }
+                            else { Text("No earlier sessions").font(.system(size: 17, weight: .semibold)) }
+                        }
+                        .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
                     HStack(spacing: 2) { Text("History"); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)) }

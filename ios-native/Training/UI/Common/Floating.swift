@@ -24,7 +24,7 @@ struct RestPill: View {
                 Text("REST").font(.system(size: 13, weight: .semibold)).tracking(0.5).foregroundStyle(Color.label2)
                 // ticks exactly when the shown second changes (it ticked twice a second to stay close)
                 TimelineView(.periodic(from: Date(timeIntervalSince1970: rest.start / 1000), by: 1)) { _ in
-                    Text(Fmt.dur(nowMs() - rest.start)).font(.rounded(24, .bold)).monospacedDigit()
+                    Text(Fmt.dur(nowMs() - rest.start)).numFont(24)
                 }
                 if let ex = store.exById(rest.exId) {
                     Text(ex.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.label2).lineLimit(1)

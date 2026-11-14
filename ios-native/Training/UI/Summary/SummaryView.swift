@@ -122,7 +122,7 @@ struct SummaryView: View {
                     Text(text)
                 }
             }
-            .font(.rounded(26, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .numFont(28).lineLimit(1).minimumScaleFactor(0.7)
             .animation(.easeOut(duration: 0.9).delay(0.1), value: shown)
             Text(label).font(.system(size: 13)).foregroundStyle(Color.label2)
         }

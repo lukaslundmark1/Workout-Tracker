@@ -4,6 +4,7 @@ import SwiftUI
 /// "Set N" · kg/Reps switch · Next (Reps › → Next set › → Done); −/+ steps; keys 1–9, "." or hide, 0, delete.
 struct NumberPad: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var dts
     @Namespace private var seg
     @State private var dragY: CGFloat = 0      // swipe down to put it away
     @State private var dragged = false         // a swipe that started on a key doesn't type it
@@ -67,7 +68,7 @@ struct NumberPad: View {
                         if value.isEmpty {
                             Text(isW ? u.u : "reps").font(.rounded(30, .bold)).foregroundStyle(Color.label3)
                         } else {
-                            Text("\(Text(value).font(.rounded(40, .bold)))\(Text(" " + (isW ? u.u : (value == "1" ? "rep" : "reps"))).font(.rounded(18)).foregroundStyle(Color.label2))")
+                            Text("\(Text(value).font(.num(40, .heavy, dts)))\(Text(" " + (isW ? u.u : (value == "1" ? "rep" : "reps"))).font(.rounded(18)).foregroundStyle(Color.label2))")
                         }
                     }
                     .monospacedDigit().tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)

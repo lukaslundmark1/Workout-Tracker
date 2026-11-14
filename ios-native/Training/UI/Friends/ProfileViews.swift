@@ -160,7 +160,7 @@ private struct StatTile: View {
     let value: String, label: String
     var body: some View {
         VStack(spacing: 2) {
-            Text(value).font(.rounded(22, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).numFont(22).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.system(size: 13)).foregroundStyle(Color.label2)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 14)

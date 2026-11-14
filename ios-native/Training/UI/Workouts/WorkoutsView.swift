@@ -124,7 +124,7 @@ struct DayNumber: View {
     let n: Int
     var now = false
     var body: some View {
-        Text("\(n)").font(.rounded(13, .bold)).monospacedDigit()
+        Text("\(n)").numFont(13)
             .foregroundStyle(now ? Color.white : Color.label2)
             .frame(width: 26, height: 26)
             .background(now ? Color.tint : Color.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))

@@ -161,7 +161,11 @@ struct DayExerciseList: View {
                     ProgressRing(done: s.count, total: total)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ex.name).font(.system(size: 17)).foregroundStyle(Color.primary)
-                        Text(sub).font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit().lineLimit(2)
+                        Group {
+                            if s.isEmpty { Text(sub).font(.system(size: 15)).foregroundStyle(Color.label2) }
+                            else { NumText(text: sub, size: 15, weight: .bold) }
+                        }
+                        .lineLimit(2)
                     }
                     Spacer(minLength: 0)
                 }

@@ -27,6 +27,102 @@ extension Font {
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font { .system(size: size, weight: weight, design: .rounded) }
 }
 
+// MARK: Scoreboard numbers (2026-11-14, Lukas chose "Scoreboard that plays": heavy rounded digits for every number)
+
+extension DynamicTypeSize {
+    /// `size` grown with the reader's text size like body text, up to `cap` times (numbers sit in fixed-width boxes)
+    func scaled(_ size: CGFloat, cap: CGFloat = 1.5) -> CGFloat {
+        let s = UIFontMetrics(forTextStyle: .body).scaledValue(for: size, compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(self)))
+        return min(s, size * cap)
+    }
+}
+
+extension Font {
+    /// The scoreboard digits: SF Pro Rounded, heavy by default, following Dynamic Type (pass the view's `dynamicTypeSize`)
+    static func num(_ size: CGFloat, _ weight: Font.Weight = .heavy, _ dts: DynamicTypeSize = .large) -> Font {
+        .system(size: dts.scaled(size), weight: weight, design: .rounded)
+    }
+}
+
+private struct NumFont: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dts
+    let size: CGFloat, weight: Font.Weight
+    func body(content: Content) -> some View { content.font(.num(size, weight, dts)).monospacedDigit() }
+}
+extension View {
+    /// Scoreboard digits (see `Font.num`) that follow Dynamic Type
+    func numFont(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> some View { modifier(NumFont(size: size, weight: weight)) }
+}
+
+/// The four colours with a little life in them. Same meanings (DECISIONS → Design direction), now gradients.
+enum Grad {
+    static let done = LinearGradient(colors: [Color(uiColor: .systemGreen), Color(uiColor: .systemMint)], startPoint: .leading, endPoint: .trailing)
+    static let pr = LinearGradient(colors: [Color(uiColor: .systemYellow), Color(uiColor: .systemOrange)], startPoint: .top, endPoint: .bottom)
+    static let prFlat = LinearGradient(colors: [Color(uiColor: .systemYellow), Color(uiColor: .systemOrange)], startPoint: .leading, endPoint: .trailing)
+    static let action = LinearGradient(colors: [Color(uiColor: .systemBlue), Color(uiColor: .systemIndigo)], startPoint: .leading, endPoint: .trailing)
+}
+
+/// Text such as "82.5 kg × 8, 7 · 1 to go" with the numbers in scoreboard digits and the words small and grey.
+struct NumText: View {
+    @Environment(\.dynamicTypeSize) private var dts
+    let text: String
+    var size: CGFloat = 15
+    var weight: Font.Weight = .bold
+    var digits: AnyShapeStyle = AnyShapeStyle(Color.primary)
+
+    var body: some View {
+        let words = text.split(separator: " ", omittingEmptySubsequences: false)
+        var out = Text(verbatim: "")
+        for (i, w) in words.enumerated() {
+            let s = String(w) + (i < words.count - 1 ? " " : "")
+            let hasDigit = w.contains(where: \.isNumber)
+            if hasDigit { out = Text("\(out)\(Text(verbatim: s).font(.num(size, weight, dts)).foregroundStyle(digits))") }
+            else if w == "×" { out = Text("\(out)\(Text(verbatim: s).font(.num(size, weight, dts)).foregroundStyle(Color.label2))") }
+            else { out = Text("\(out)\(Text(verbatim: s).font(.system(size: dts.scaled(size * 0.87), weight: .medium)).foregroundStyle(Color.label2))") }
+        }
+        return out.monospacedDigit()
+    }
+}
+
+/// A one-shot ring of short streaks flying out from the middle (a ticked set, a PR, Finish). Small, in one colour family,
+/// over in about half a second; it draws nothing at rest and nothing with Reduce Motion (the caller doesn't trigger it).
+/// Its own little view, so the animation only redraws itself.
+struct Burst: View {
+    let trigger: Int
+    var colors: [Color] = [.green]
+    var count = 8
+    var from: CGFloat = 17, to: CGFloat = 27      // where the streaks start and end, from the centre
+    var length: CGFloat = 6
+    var duration = 0.5
+
+    var body: some View {
+        Color.clear
+            .keyframeAnimator(initialValue: 0.0, trigger: trigger) { v, p in
+                v.overlay {
+                    if p > 0 && p < 1 {
+                        ZStack {
+                            ForEach(0..<count, id: \.self) { i in
+                                let a = Double(i) / Double(count) * 2 * .pi - .pi / 2
+                                let d = from + (to - from) * p
+                                Capsule()
+                                    .fill(colors[i % colors.count])
+                                    .frame(width: 2.6, height: length * (1 - 0.5 * p))
+                                    .rotationEffect(.radians(a + .pi / 2))
+                                    .offset(x: cos(a) * d, y: sin(a) * d)
+                            }
+                        }
+                        .opacity(p < 0.6 ? 1 : (1 - p) / 0.4)
+                    }
+                }
+            } keyframes: { _ in
+                MoveKeyframe(0.001)
+                CubicKeyframe(1.0, duration: duration)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 /// Springs with weight (response / damping from the web app's sampled curves).
 enum Motion {
     static let screen = Animation.spring(response: 0.52, dampingFraction: 0.86)

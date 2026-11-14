@@ -84,6 +84,7 @@ struct ExerciseDetail: View {
 /// Latest value, change since the first session and the best, over the chart.
 struct ProgressCard: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var dts
     let exId: String
     let stat: StatKind
     var ix: SetIndex? = nil              // someone else's sets (a friend's); nil = yours
@@ -98,7 +99,7 @@ struct ProgressCard: View {
         VStack(alignment: .leading, spacing: 2) {
             if let last = all.last {
                 Text("Latest · \(Fmt.short(last.k))").font(.system(size: 15)).foregroundStyle(Color.label2)
-                Text("\(Text(fmtStat(last.v, stat)).font(.rounded(34, .bold)))\(Text(" " + unit).font(.rounded(17)).foregroundStyle(Color.label2))")
+                Text("\(Text(fmtStat(last.v, stat)).font(.num(36, .heavy, dts)))\(Text(" " + unit).font(.rounded(17)).foregroundStyle(Color.label2))")
                     .contentTransition(.numericText()).monospacedDigit()
                 // change and best within the range shown
                 if pts.count > 1, let lastIn = pts.last {
@@ -288,8 +289,8 @@ struct HistoryList: View {
             .padding(.bottom, 6)
             ForEach(Array(ss.enumerated()), id: \.element.id) { i, s in
                 HStack(spacing: 12) {
-                    Text("\(i + 1)").font(.rounded(15, .bold)).foregroundStyle(Color.label3).frame(width: 18, alignment: .leading)
-                    Text("\(u.w(s.weight)) \(u.u) × \(s.reps)").monospacedDigit().foregroundStyle(.primary)
+                    Text("\(i + 1)").numFont(15).foregroundStyle(Color.label3).frame(width: 18, alignment: .leading)
+                    NumText(text: "\(u.w(s.weight)) \(u.u) × \(s.reps)", size: 17, weight: .bold)
                     if prs[k] == s.id {
                         Text("PR").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.orange)
                             .padding(.horizontal, 6).padding(.vertical, 2).background(Color.orange.opacity(0.16), in: Capsule())

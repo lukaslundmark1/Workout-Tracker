@@ -19,8 +19,10 @@ struct SetRowState: Equatable {
 /// One set: number (PR in orange), weight and reps fields that open the number pad, and the tick.
 struct SetRow: View, Equatable {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var dts
     let r: SetRowState
     @State private var playing: VideoRoute?
+    @State private var roll = 0          // just ticked: the numbers roll up into place
 
     static func == (a: SetRow, b: SetRow) -> Bool { a.r == b.r }
 
@@ -29,7 +31,7 @@ struct SetRow: View, Equatable {
         let done = r.done
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(r.i + 1)").font(.rounded(17, .bold)).foregroundStyle(done != nil ? Color.primary : Color.label3)
+                Text("\(r.i + 1)").numFont(17).foregroundStyle(done != nil ? Color.primary : Color.label3)
                 if r.isPR { Text("PR").font(.system(size: 9, weight: .heavy)).tracking(0.4).foregroundStyle(Color.orange) }
                 if let done, let first = done.v?.first {
                     // linked video(s): tap to play
@@ -55,6 +57,7 @@ struct SetRow: View, Equatable {
         }
         .padding(.leading, 18).padding(.trailing, 10)
         .frame(minHeight: 60)
+        .onChange(of: r.done != nil) { _, d in if d && r.animateTick && !Motion.reduced { roll += 1 } }
         .sheet(item: $playing) { VideoPlayerSheet(route: $0) }
     }
 
@@ -65,13 +68,22 @@ struct SetRow: View, Equatable {
             store.padOpen(r.k, r.exId, r.i, f, group: r.g)
         } label: {
             Text(value.isEmpty ? placeholder : value)
-                .font(.rounded(18))
+                .font(value.isEmpty ? .system(size: dts.scaled(16), weight: .medium) : .num(24, .heavy, dts))
                 .monospacedDigit()
                 .foregroundStyle(value.isEmpty ? Color.label3 : (done || active ? Color.primary : Color.label3))
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
-                .frame(maxWidth: .infinity).frame(height: 42)
-                .background(fresh ? Color.tint.opacity(0.16) : active ? Color.card : done ? Color.fill : Color.fillFaint,
+                // ticked: the digits roll up into place, reps a beat after the weight
+                .keyframeAnimator(initialValue: 0.0, trigger: roll) { v, y in v.offset(y: y).opacity(1 - Double(y) / 16) } keyframes: { _ in
+                    MoveKeyframe(0)
+                    LinearKeyframe(0, duration: f == .r ? 0.05 : 0.001)
+                    MoveKeyframe(10)
+                    SpringKeyframe(0, duration: 0.42, spring: .init(response: 0.32, dampingRatio: 0.72))
+                }
+                .clipped()
+                .frame(maxWidth: .infinity).frame(height: 46)
+                // filled boxes take a light tint of their state: green once the set is done
+                .background(fresh ? Color.tint.opacity(0.16) : active ? Color.card : done ? Color.green.opacity(0.13) : Color.fillFaint,
                             in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 // empty field on a tick: flashes red quickly, fades back slowly
                 .animation(isBad ? .easeOut(duration: 0.12) : .easeOut(duration: 0.5)) { v in
@@ -95,6 +107,7 @@ struct TickButton: View {
     let action: () -> Void
     @State private var draw: CGFloat = 1
     @State private var bump = 0
+    @State private var burst = 0
 
     var body: some View {
         let _ = Perf.body("TickButton")
@@ -112,6 +125,7 @@ struct TickButton: View {
                 SpringKeyframe(1.18, duration: 0.18, spring: .snappy)
                 SpringKeyframe(1.05, duration: 0.3, spring: .bouncy)
             }
+            .background { Burst(trigger: burst, colors: [.green, Color(uiColor: .systemMint)]) }
             .frame(width: 48, height: 48)
             .contentShape(Rectangle())
         }
@@ -120,6 +134,7 @@ struct TickButton: View {
             if d && animate && !Motion.reduced {
                 draw = 0
                 bump += 1
+                burst += 1
                 withAnimation(.easeOut(duration: 0.32).delay(0.1)) { draw = 1 }
             } else { draw = 1 }
         }
