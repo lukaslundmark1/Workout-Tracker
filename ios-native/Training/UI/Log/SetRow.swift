@@ -1,22 +1,36 @@
 import SwiftUI
 
+/// What one set row shows, worked out by `SetRows` (2026-11-14, performance): the row itself reads nothing from the
+/// store, so a key press on the number pad redraws only the row whose numbers or highlight changed (it used to redraw
+/// every row on the screen and on the pages next to it).
+struct SetRowState: Equatable {
+    var k: String, idx: Int, exId: String, g: String
+    var i: Int
+    var done: LoggedSet?
+    var w: String, r: String                       // what the fields show
+    var unit: String
+    var active: PadField?                          // the field the number pad is typing into
+    var fresh: Bool                                // the pad just opened on it (the next key replaces the value)
+    var badW: Bool, badR: Bool                     // empty field on a tick: flashes red
+    var isPR: Bool
+    var animateTick: Bool                          // just ticked: the tick pops and draws its check
+}
+
 /// One set: number (PR in orange), weight and reps fields that open the number pad, and the tick.
-struct SetRow: View {
+struct SetRow: View, Equatable {
     @Environment(Store.self) private var store
-    let m: LogModel
-    let i: Int
-    let isPR: Bool
+    let r: SetRowState
     @State private var playing: VideoRoute?
+
+    static func == (a: SetRow, b: SetRow) -> Bool { a.r == b.r }
 
     var body: some View {
         let _ = Perf.body("SetRow")
-        let done = m.bySlot[i]
-        let v = store.rowValues(m, i)
-        let u = store.units
+        let done = r.done
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(i + 1)").font(.rounded(17, .bold)).foregroundStyle(done != nil ? Color.primary : Color.label3)
-                if isPR { Text("PR").font(.system(size: 9, weight: .heavy)).tracking(0.4).foregroundStyle(Color.orange) }
+                Text("\(r.i + 1)").font(.rounded(17, .bold)).foregroundStyle(done != nil ? Color.primary : Color.label3)
+                if r.isPR { Text("PR").font(.system(size: 9, weight: .heavy)).tracking(0.4).foregroundStyle(Color.orange) }
                 if let done, let first = done.v?.first {
                     // linked video(s): tap to play
                     Button { Haptics.select(); playing = VideoRoute(setId: done.id, start: first) } label: {
@@ -24,34 +38,31 @@ struct SetRow: View {
                             .frame(width: 30, height: 18, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle(scale: 0.8))
-                    .accessibilityLabel("Play video of set \(i + 1)")
+                    .accessibilityLabel("Play video of set \(r.i + 1)")
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
                 }
             }
             .frame(width: 30, alignment: .leading)
             .animation(Motion.soft, value: done?.v)
-            field(.w, v.w, placeholder: u.u, done: done != nil)
-                .accessibilityLabel("Set \(i + 1) weight in \(u.u)")
-            field(.r, v.r, placeholder: "reps", done: done != nil)
-                .accessibilityLabel("Set \(i + 1) reps")
-            TickButton(done: done != nil, animate: done != nil && store.justTicked == done?.id,
-                       unticked: done == nil && store.justUnticked == m.dkey + "|\(i)") {
-                Motion.run { store.toggle(m.k, m.idx, i) }
+            field(.w, r.w, placeholder: r.unit, done: done != nil, bad: r.badW)
+                .accessibilityLabel("Set \(r.i + 1) weight in \(r.unit)")
+            field(.r, r.r, placeholder: "reps", done: done != nil, bad: r.badR)
+                .accessibilityLabel("Set \(r.i + 1) reps")
+            TickButton(done: done != nil, animate: r.animateTick) {
+                Motion.run { store.toggle(r.k, r.idx, r.i) }
             }
-            .accessibilityLabel("\(done != nil ? "Undo" : "Complete") set \(i + 1)")
+            .accessibilityLabel("\(done != nil ? "Undo" : "Complete") set \(r.i + 1)")
         }
         .padding(.leading, 18).padding(.trailing, 10)
         .frame(minHeight: 60)
         .sheet(item: $playing) { VideoPlayerSheet(route: $0) }
     }
 
-    private func field(_ f: PadField, _ value: String, placeholder: String, done: Bool) -> some View {
-        let p = store.pad
-        let active = p != nil && p!.exId == m.ex.id && p!.g == m.g && p!.day == m.k && p!.i == i && p!.field == f
-        let fresh = active && p!.fresh && !value.isEmpty
-        let isBad = store.bad.contains(m.dkey + "|\(i)|\(f.rawValue)")
+    private func field(_ f: PadField, _ value: String, placeholder: String, done: Bool, bad isBad: Bool) -> some View {
+        let active = r.active == f
+        let fresh = active && r.fresh && !value.isEmpty
         return Button {
-            store.padOpen(m.k, m.ex.id, i, f, group: m.g)
+            store.padOpen(r.k, r.exId, r.i, f, group: r.g)
         } label: {
             Text(value.isEmpty ? placeholder : value)
                 .font(.rounded(18))
@@ -81,7 +92,6 @@ struct SetRow: View {
 struct TickButton: View {
     let done: Bool
     let animate: Bool
-    let unticked: Bool
     let action: () -> Void
     @State private var draw: CGFloat = 1
     @State private var bump = 0

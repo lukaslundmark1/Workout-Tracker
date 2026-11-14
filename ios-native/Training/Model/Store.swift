@@ -160,7 +160,6 @@ final class Store {
     var rest: RestState? { didSet { saveRest() } }
     var toast: ToastMsg?
     var justTicked: String?
-    var justUnticked: String?                      // "exId|day|row"
     var newRow: String?                            // "exId|day|row": grows in
     var tab: AppTab = .today
     var logDepth = 0                               // exercise screens open (one can open from another's History)
@@ -453,7 +452,6 @@ final class Store {
             var d = data
             d.sets = d.sets.filter { $0.id != done.id }
             commitSets(d) { $0.remove(done) }
-            justUnticked = m.dkey + "|\(i)"
             return
         }
         let v = suggest(m, i)

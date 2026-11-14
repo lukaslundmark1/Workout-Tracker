@@ -39,7 +39,7 @@ struct LogView: View {
             .scrollPosition(id: $pos)
             .scrollIndicators(.hidden)
             .background(Color.bg)
-            .overlay(alignment: .bottom) { bottom }
+            .overlay(alignment: .bottom) { LogBottom(count: items.count, pos: $pos) }
             .overlay(alignment: .top) { ToastView() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,8 +72,20 @@ struct LogView: View {
         .onDisappear { store.padClose(); store.logDepth = max(0, store.logDepth - 1) }
         .onChange(of: items.count) { _, n in if n == 0 { dismiss() } else if let p = pos, p >= n { pos = n - 1 } }
     }
+}
 
-    // Page dots, the rest stopwatch and the number pad, at the bottom of the screen
+/// Page dots, the rest stopwatch and the number pad, at the bottom of the exercise screen. Its own view so that the
+/// number pad and the stopwatch don't redraw the pages (2026-11-14, performance).
+private struct LogBottom: View {
+    @Environment(Store.self) private var store
+    let count: Int
+    @Binding var pos: Int?
+
+    var body: some View {
+        let _ = Perf.body("LogBottom")
+        bottom
+    }
+
     private var bottom: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 10) {
@@ -93,9 +105,9 @@ struct LogView: View {
     }
 
     @ViewBuilder private var dots: some View {
-        if items.count >= 2 && store.pad == nil {
+        if count >= 2 && store.pad == nil {
             HStack(spacing: 2) {
-                ForEach(items.indices, id: \.self) { i in
+                ForEach(0..<count, id: \.self) { i in
                     Button {
                         guard i != pos else { return }
                         Haptics.select()
@@ -200,11 +212,10 @@ struct LogPage: View {
                         .contentShape(Rectangle())
                         .onTapGesture { store.padClose() }   // tapping outside the pad and the fields puts it away
                         .padding(.horizontal, 16)
-                        .padding(.bottom, store.pad?.exId == m.ex.id && store.pad?.g == m.g ? 430 : 140)
+                        .modifier(PadRoom(day: day, exId: m.ex.id, g: m.g, frames: frames, proxy: proxy))
                 }
                 .scrollIndicators(.hidden)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.viewport = $0 }
-                .onChange(of: store.pad) { _, p in reveal(p, m, proxy) }
             }
             .sheet(isPresented: $history) { ExerciseDetail(exId: m.ex.id, mode: .history).presentationDragIndicator(.visible) }
             .sheet(isPresented: $showAdd) { AddSheet(day: day, exercisesOnly: true) { exId in
@@ -221,21 +232,8 @@ struct LogPage: View {
             .buttonStyle(PressStyle())
     }
 
-    // Keep the field you're typing in visible above the number pad
-    private func reveal(_ p: PadState?, _ m: LogModel, _ proxy: ScrollViewProxy) {
-        guard let p, p.exId == m.ex.id, p.g == m.g, p.day == day, let row = frames.rows[p.i] else { return }
-        let vp = frames.viewport
-        let padTop = store.screen.height - NumberPad.height - store.screen.safeBottom - 8 - 14
-        let topLimit = vp.minY + 10
-        guard row.maxY > padTop || row.minY < topLimit else { return }
-        let target = (row.maxY > padTop ? padTop : topLimit + row.height) - vp.minY   // where the row's bottom should be
-        let a = max(0, min(1, (target - row.height) / max(1, vp.height - row.height)))
-        Motion.run(Motion.sheet) { proxy.scrollTo("row\(p.i)", anchor: UnitPoint(x: 0.5, y: a)) }
-    }
-
     @ViewBuilder private func content(_ m: LogModel) -> some View {
         let u = store.units
-        let pr = store.prFor(m.ex.id, day)
         VStack(alignment: .leading, spacing: 0) {
             let gs = store.groups(day)
             // another day (opened from History or the calendar) says which day it is
@@ -298,31 +296,7 @@ struct LogPage: View {
 
             if !m.ex.instructions.isEmpty { Instructions(text: m.ex.instructions).padding(.bottom, 14) }
 
-            // Set rows
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Text("Set").frame(width: 30, alignment: .leading)
-                    Text(u.u).frame(maxWidth: .infinity)
-                    Text("Reps").frame(maxWidth: .infinity)
-                    Color.clear.frame(width: 48, height: 1)
-                }
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.label2)
-                .padding(.leading, 18).padding(.trailing, 10)
-                .frame(height: 40).padding(.top, 6)
-
-                if m.n == 0 {
-                    Text("No sets planned.").foregroundStyle(Color.label2).frame(maxWidth: .infinity).padding(.vertical, 20)
-                }
-                ForEach(0..<m.n, id: \.self) { i in
-                    SetRow(m: m, i: i, isPR: pr != nil && m.bySlot[i]?.id == pr?.set.id)
-                        .id("row\(i)")
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.rows[i] = $0 }
-                        .overlay(alignment: .top) { if i > 0 { Divider().padding(.horizontal, 18) } }
-                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)), removal: .opacity))
-                }
-            }
-            .card()
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            SetRows(m: m, prId: store.prFor(m.ex.id, day)?.set.id, frames: frames)
 
             // − N sets +
             HStack(spacing: 0) {
@@ -356,6 +330,85 @@ struct LogPage: View {
             }
         }
         .animation(Motion.soft, value: m.n)
+    }
+}
+
+/// The set rows card. It follows the number pad and what's typed (the page around it doesn't), and hands each row
+/// exactly what it shows, so only rows that change redraw.
+struct SetRows: View {
+    @Environment(Store.self) private var store
+    let m: LogModel
+    let prId: String?
+    let frames: RowFrames
+
+    var body: some View {
+        let _ = Perf.body("SetRows")
+        let unit = store.units.u
+        let p = store.pad.flatMap { $0.exId == m.ex.id && $0.g == m.g && $0.day == m.k ? $0 : nil }
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text("Set").frame(width: 30, alignment: .leading)
+                Text(unit).frame(maxWidth: .infinity)
+                Text("Reps").frame(maxWidth: .infinity)
+                Color.clear.frame(width: 48, height: 1)
+            }
+            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.label2)
+            .padding(.leading, 18).padding(.trailing, 10)
+            .frame(height: 40).padding(.top, 6)
+
+            if m.n == 0 {
+                Text("No sets planned.").foregroundStyle(Color.label2).frame(maxWidth: .infinity).padding(.vertical, 20)
+            }
+            ForEach(0..<m.n, id: \.self) { i in
+                SetRow(r: state(i, unit: unit, pad: p))
+                    .equatable()
+                    .id("row\(i)")
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.rows[i] = $0 }
+                    .overlay(alignment: .top) { if i > 0 { Divider().padding(.horizontal, 18) } }
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)), removal: .opacity))
+            }
+        }
+        .card()
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func state(_ i: Int, unit: String, pad p: PadState?) -> SetRowState {
+        let done = m.bySlot[i]
+        let v = store.rowValues(m, i)
+        let here = p?.i == i
+        let bad = store.bad
+        return SetRowState(k: m.k, idx: m.idx, exId: m.ex.id, g: m.g, i: i, done: done, w: v.w, r: v.r, unit: unit,
+                           active: here ? p?.field : nil, fresh: here && p?.fresh == true,
+                           badW: bad.contains(m.dkey + "|\(i)|w"), badR: bad.contains(m.dkey + "|\(i)|r"),
+                           isPR: prId != nil && done?.id == prId,
+                           animateTick: done != nil && store.justTicked == done?.id)
+    }
+}
+
+/// Room at the bottom of a page for the number pad while it types into this page, and keeping the field you're typing
+/// in visible above it. Its own piece, so the page itself doesn't redraw on every key press.
+private struct PadRoom: ViewModifier {
+    @Environment(Store.self) private var store
+    let day: String, exId: String, g: String
+    let frames: RowFrames
+    let proxy: ScrollViewProxy
+
+    func body(content: Content) -> some View {
+        let _ = Perf.body("PadRoom")
+        content
+            .padding(.bottom, store.pad?.exId == exId && store.pad?.g == g ? 430 : 140)
+            .onChange(of: store.pad) { _, p in reveal(p) }
+    }
+
+    private func reveal(_ p: PadState?) {
+        guard let p, p.exId == exId, p.g == g, p.day == day, let row = frames.rows[p.i] else { return }
+        let vp = frames.viewport
+        let padTop = store.screen.height - NumberPad.height - store.screen.safeBottom - 8 - 14
+        let topLimit = vp.minY + 10
+        guard row.maxY > padTop || row.minY < topLimit else { return }
+        let target = (row.maxY > padTop ? padTop : topLimit + row.height) - vp.minY   // where the row's bottom should be
+        let a = max(0, min(1, (target - row.height) / max(1, vp.height - row.height)))
+        Motion.run(Motion.sheet) { proxy.scrollTo("row\(p.i)", anchor: UnitPoint(x: 0.5, y: a)) }
     }
 }
 
