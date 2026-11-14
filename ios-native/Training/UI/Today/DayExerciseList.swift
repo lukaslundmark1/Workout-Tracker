@@ -8,6 +8,7 @@ struct WorkoutGroupView: View {
     var onOpen: (LogRoute) -> Void
     var onMove: () -> Void
     var onFinish: () -> Void
+    @State private var summaryHop = 0
 
     var body: some View {
         let _ = Perf.body("WorkoutGroupView")
@@ -66,7 +67,10 @@ struct WorkoutGroupView: View {
                 // Each workout ends on its own (the timer only starts and pauses)
                 if finished && logged {
                     Button { Haptics.select(); store.summaryFor = GroupKey(k: k, g: group.id) } label: {
-                        Label("Workout summary", systemImage: "chart.bar.fill")
+                        Label { Text("Workout summary") } icon: {
+                            // just finished: the chart icon hops once as the summary slides away
+                            Image(systemName: "chart.bar.fill").symbolEffect(.bounce.up, options: .nonRepeating, value: summaryHop)
+                        }
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tint)
                             .padding(.horizontal, 14).frame(height: 36)
                     }
@@ -84,6 +88,11 @@ struct WorkoutGroupView: View {
         }
         .animation(Motion.soft, value: finished)
         .animation(Motion.soft, value: store.canMove(k, group.id))
+        .onChange(of: store.summaryFor) { old, new in
+            guard new == nil, old?.k == k, old?.g == group.id, !Motion.reduced,
+                  (store.sessionOf(k, group.id)?.end ?? 0) > nowMs() - 600_000 else { return }   // finished in the last 10 minutes
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { summaryHop += 1 }
+        }
     }
 
     private var finishTitle: String { group.id == otherGroup ? "Finish workout" : "Finish \(group.name)" }

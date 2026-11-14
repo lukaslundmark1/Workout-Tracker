@@ -126,6 +126,21 @@ struct Burst: View {
     }
 }
 
+/// An SF Symbol that bounces once when it appears (something just arrived or just happened). One shot, never repeating;
+/// nothing with Reduce Motion or when `when` is false.
+struct BounceOnce: ViewModifier {
+    var when = true
+    @State private var n = 0
+    func body(content: Content) -> some View {
+        content
+            .symbolEffect(.bounce.up, options: .nonRepeating, value: n)
+            .onAppear {
+                guard when, !Motion.reduced else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { n += 1 }
+            }
+    }
+}
+
 /// Springs with weight (response / damping from the web app's sampled curves).
 enum Motion {
     static let screen = Animation.spring(response: 0.52, dampingFraction: 0.86)

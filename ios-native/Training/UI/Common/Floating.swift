@@ -59,6 +59,7 @@ struct ToastView: View {
                     Image(systemName: icon)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(color)
+                        .modifier(BounceOnce())
                         .frame(width: 34, height: 34)
                         .background(color.opacity(0.16), in: Circle())
                     VStack(alignment: .leading, spacing: 1) {

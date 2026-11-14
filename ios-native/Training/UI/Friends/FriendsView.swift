@@ -97,6 +97,7 @@ struct FriendsView: View {
                     Button { Haptics.select(); sheet = .gift(g.id) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "gift.fill").foregroundStyle(Color.tint)
+                                .modifier(BounceOnce())
                                 .frame(width: 34, height: 34).background(Color.tint.opacity(0.14), in: Circle())
                             Row(title: g.name, sub: "From \(g.fromName.isEmpty ? "a friend" : g.fromName) · \(g.summary)") { EmptyView() }
                         }
