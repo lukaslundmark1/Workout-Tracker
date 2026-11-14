@@ -9,6 +9,7 @@ struct SummaryView: View {
     var g: String? = nil                   // one workout, or the whole day
     @State private var history: Ident?     // tap an exercise: its History slides up on top; closing it comes back here
     @State private var shown = false       // numbers count up and the check pops when it opens
+    @State private var burst = 0           // one green burst as the check lands
 
     var body: some View {
         let s = store.summary(day, g), u = store.units
@@ -17,8 +18,10 @@ struct SummaryView: View {
                 VStack(spacing: 0) {
                     // Hero
                     Image(systemName: "checkmark").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 72, height: 72).background(Color.green, in: Circle())
+                        .frame(width: 72, height: 72).background(Grad.done, in: Circle())
+                        .shadow(color: Color.green.opacity(shown ? 0.45 : 0), radius: 14)
                         .scaleEffect(shown ? 1 : 0.4).opacity(shown ? 1 : 0)
+                        .background { Burst(trigger: burst, colors: [.green, Color(uiColor: .systemMint)], count: 14, from: 44, to: 70, length: 11, duration: 0.65) }
                         .padding(.bottom, 12)
                     Text(day == store.today ? "Workout complete" : "Workout summary").font(.system(size: 34, weight: .bold)).tracking(-0.8)
                     Text("\(s.title) · \(Fmt.long(day))").font(.system(size: 15)).foregroundStyle(Color.label2).multilineTextAlignment(.center)
@@ -51,7 +54,7 @@ struct SummaryView: View {
                                                 .font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
                                         }
                                         Spacer(minLength: 4)
-                                        Text(u.setText(p.set)).foregroundStyle(Color.label2).monospacedDigit()
+                                        NumText(text: u.setText(p.set), size: 17, weight: .heavy, digits: AnyShapeStyle(Grad.pr))
                                         Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.label3)
                                     }
                                     .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
@@ -71,7 +74,7 @@ struct SummaryView: View {
                                     HStack(spacing: 10) {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(r.name).foregroundStyle(Color.primary)
-                                            Text("\(Fmt.plural(r.sets, "set")) · best \(u.setText(r.best))").font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
+                                            NumText(text: "\(Fmt.plural(r.sets, "set")) · best \(u.setText(r.best))", size: 15, weight: .bold)
                                         }
                                         Spacer(minLength: 4)
                                         delta(r.delta)
@@ -105,6 +108,7 @@ struct SummaryView: View {
         .onAppear {
             if Motion.reduced { shown = true; return }
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55).delay(0.15)) { shown = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { burst += 1 }   // as the check reaches full size
         }
         .sheet(item: $history) { h in ExerciseDetail(exId: h.id, mode: .history).presentationDragIndicator(.visible) }
     }
@@ -113,7 +117,8 @@ struct SummaryView: View {
 
     /// A number tile; whole numbers count up from 0 when the summary opens
     private func stat(_ text: String, _ label: String, count: Double?, volume: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let hero = volume
+        return VStack(alignment: .leading, spacing: 2) {
             Group {
                 if let count {
                     let v = shown ? count : 0
@@ -122,7 +127,8 @@ struct SummaryView: View {
                     Text(text)
                 }
             }
-            .numFont(28).lineLimit(1).minimumScaleFactor(0.7)
+            .numFont(hero ? 30 : 28).lineLimit(1).minimumScaleFactor(0.7)
+            .foregroundStyle(hero ? AnyShapeStyle(Grad.done) : AnyShapeStyle(Color.primary))
             .animation(.easeOut(duration: 0.9).delay(0.1), value: shown)
             Text(label).font(.system(size: 13)).foregroundStyle(Color.label2)
         }

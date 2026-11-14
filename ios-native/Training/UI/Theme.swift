@@ -57,8 +57,11 @@ extension View {
 /// The four colours with a little life in them. Same meanings (DECISIONS → Design direction), now gradients.
 enum Grad {
     static let done = LinearGradient(colors: [Color(uiColor: .systemGreen), Color(uiColor: .systemMint)], startPoint: .leading, endPoint: .trailing)
-    static let pr = LinearGradient(colors: [Color(uiColor: .systemYellow), Color(uiColor: .systemOrange)], startPoint: .top, endPoint: .bottom)
-    static let prFlat = LinearGradient(colors: [Color(uiColor: .systemYellow), Color(uiColor: .systemOrange)], startPoint: .leading, endPoint: .trailing)
+    // yellow is unreadable on white, so in light mode the PR gradient runs orange → deep orange
+    private static let prTop = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemYellow : .systemOrange })
+    private static let prEnd = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.86, green: 0.36, blue: 0, alpha: 1) })
+    static let pr = LinearGradient(colors: [prTop, prEnd], startPoint: .top, endPoint: .bottom)
+    static let prFlat = LinearGradient(colors: [Color(uiColor: .systemYellow), Color(uiColor: .systemOrange)], startPoint: .leading, endPoint: .trailing)   // chips and stickers (black text on it)
     static let action = LinearGradient(colors: [Color(uiColor: .systemBlue), Color(uiColor: .systemIndigo)], startPoint: .leading, endPoint: .trailing)
 }
 
