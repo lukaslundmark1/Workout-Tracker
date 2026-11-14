@@ -72,7 +72,7 @@ struct WorkoutGroupView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
                 } else if !finished && (k == store.today || store.isRunning(k, group.id)) {
                     Button { onFinish() } label: { Label(finishTitle, systemImage: "checkmark") }
-                        .buttonStyle(PrimaryButton())
+                        .buttonStyle(PrimaryButton(finish: true))
                         .padding(.top, 6)
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
@@ -165,7 +165,7 @@ struct DayExerciseList: View {
                         HStack(spacing: 7) {
                             Group {
                                 if s.isEmpty { Text(sub).font(.system(size: 15)).foregroundStyle(Color.label2) }
-                                else { NumText(text: sub, size: 15, weight: .bold) }
+                                else { NumText(text: sub, size: 15, weight: .bold, digits: s.count >= total ? AnyShapeStyle(Grad.done) : AnyShapeStyle(Color.primary)) }
                             }
                             .lineLimit(2)
                             if hasPR { PRSticker().fixedSize().transition(.scale(scale: 0.3).combined(with: .opacity)) }

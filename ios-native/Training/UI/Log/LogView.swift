@@ -320,7 +320,7 @@ struct LogPage: View {
             if (store.canFinish(day, m.g) || (day == store.today && !store.isFinished(day, m.g))) && (lastOfWorkout || store.setsLeft(day, m.g) == 0) {
                 let name = store.groups(day).count > 1 && m.g != otherGroup ? (store.groups(day).first { $0.id == m.g }?.name ?? "workout") : "workout"
                 Button { onFinish(m.g) } label: { Label("Finish \(name)", systemImage: "checkmark") }
-                    .buttonStyle(PrimaryButton())
+                    .buttonStyle(PrimaryButton(finish: true))
                     .padding(.top, 22)
             }
             if isLast {
