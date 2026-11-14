@@ -10,6 +10,33 @@ accounts + sync and the day overhaul. **Read in this order:** `../CLAUDE.md` (ho
 code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` → "Performance (v0.26)"
 describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures) apply here.
 
+## Cleanup and redraws (2026-11-14, 4 local commits after `8de76cf`, not pushed)
+Lukas asked for cleanup and speed with nothing visible changing. Done, and checked against the previous build with the
+same data and the same scripted taps (Release, `-perfData 104 -perfLog 1`): every recorded animation (open an exercise,
+swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame.
+- **Set rows don't read the store.** `SetRows` (LogView.swift) works out a `SetRowState` per row (values, active field,
+  fresh, red flash, PR, just ticked) and `SetRow` is `Equatable` (`.equatable()`), so only rows whose state changed redraw.
+  The pad's bottom room + keeping the field in view is `PadRoom`; page dots / stopwatch / pad are `LogBottom`. Neither
+  LogView nor LogPage reads `store.pad` any more: a key press used to redraw every page and every row.
+- **RootView doesn't read the data.** The appearance setting (`Appearance`) and the toast-over-tabs check (`RootToast`)
+  are small views; they made the whole tab view redraw on every tick, sync and exercise-screen open/close.
+- `popUpClose` is a `PopUpClose` value (Equatable by host) instead of a closure (compiler warning: dependents redrew on
+  every update). Views still call `popUpClose()`.
+- Tidy: removed `DayKey`, `DayPage.capsule`, `Fmt.weekdayShort`, `Cloud.usesPassword`, `Store.justUnticked` (set, never
+  shown); `.clippedCard()` = `.card()` + the rounded clip; `Color.padBg` is `popBg`; `sheetColors()` calls `pageColors()`.
+- Numbers (same data, same taps, from opening an exercise on): view redraws 260 → 191, set-row redraws 60 → 23, tab view
+  7 → 0; opening the pad 1 row instead of 4, typing 4 rows instead of 16. Dropped frames after the open 435 → 315 ms (the
+  Simulator's noise is ±150 ms). Opening an exercise is still ~100–500 ms in the Simulator: the Time Profiler shows almost
+  no time in our code there; it's the system presenting the sheet.
+- Left as is: each tick still redraws Today (TodayView, DayPage, WeekStrip, the group and its list) behind the exercise
+  screen, because they read the data; and each data change redraws the exercise pages (LogPage) once or twice. Both are
+  cheap now, but they're the next place to look. The one compiler warning left (Cloud.swift, `batch.commit` callback) is
+  on purpose: offline, a sync must not wait for the server.
+- **Identical before/after runs:** the `-perfData` training is random per install. Save `training-perf.json` from the
+  app's data container (`xcrun simctl get_app_container <UDID> io.github.lukaslundmark1.training.native data` →
+  `Library/Application Support/`) and copy it back in after each fresh install, before launching. To build the old
+  version, `git checkout <commit> -- Training`, build, copy the .app aside, `git checkout HEAD -- Training`.
+
 ## Dark mode: Apple's sheet colours (2026-11-12, changed back 2026-11-13)
 - Tried on 2026-11-12: sheets that are full pages in the web app drawn black with #1c1c1e cards (a `BaseLevel` trait
   override). **Undone on 2026-11-13 at Lukas's request ("I want consistency").** When a sheet opens on top of another,
@@ -130,6 +157,8 @@ Rules for UI changes that keep it fast (learned this session):
   frame and keep the display at full refresh. Use Core Animation (`PulseDot`) or nothing.
 - No lazy grids/stacks inside lazy stacks for small fixed content (calendar months are plain rows now). Don't make the Today
   pagers' ForEach range big again; their windows recentre only when scrolling is idle.
+- A view that reads `store.pad` (or anything else that changes on every key press) must be small: give big views their
+  values as plain parameters instead (`SetRowState`), and keep `RootView` / `LogView` free of data reads (2026-11-14).
 - Store lookups: use the cached helpers (`dayOf`, `setsOf`, `index`, `prevBest`); a new cache must be cleared in
   `data.didSet` and call `access(keyPath: \.data)` when it answers without reading `data`.
 - After a visual change, a quick check that nothing regressed: `CONF=Release ./dev/run-sim.sh launch <UDID> -perfData 104
