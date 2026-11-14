@@ -360,8 +360,6 @@ final class Cloud {
         dbConfigured = nil                                 // the next one is a new instance
     }
 
-    var usesPassword: Bool { Auth.auth().currentUser?.providerData.contains { $0.providerID == "password" } ?? false }
-
     /// Deletes everything about you in the cloud, then the account itself, then this phone's copy (the web app's `deleteAccount`)
     func deleteAccount(password: String, progress: @escaping (String) -> Void) async throws {
         guard let u = Auth.auth().currentUser, let email = u.email else { return }

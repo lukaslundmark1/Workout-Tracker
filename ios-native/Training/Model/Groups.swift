@@ -71,7 +71,6 @@ extension Store {
         if let w = s.w, d.items.contains(where: { $0.exId == s.exId && $0.w == w }) { return w }
         return d.items.first { $0.exId == s.exId }?.w
     }
-    /// An exercise's sets on a day, in one group
     /// The exercise screen's page for an exercise on a day (the workout it was logged in first; nil = not on that day)
     func logStart(_ exId: String, _ k: String) -> Int? {
         let items = dayOf(k).items
@@ -79,6 +78,7 @@ extension Store {
             ?? items.firstIndex { $0.exId == exId }
     }
 
+    /// An exercise's sets on a day, in one group
     func setsOf(_ exId: String, _ k: String, _ g: String) -> [LoggedSet] {
         let all = setsOf(exId, k)
         if all.isEmpty { return all }

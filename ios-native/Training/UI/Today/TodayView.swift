@@ -193,8 +193,6 @@ struct TodayView: View {
     }
 }
 
-struct DayKey: Identifiable, Hashable { var k: String; var id: String { k } }
-
 /// One day: date, what's planned, progress, the exercises, Finish and Add.
 struct DayPage: View {
     @Environment(Store.self) private var store
@@ -239,17 +237,6 @@ struct DayPage: View {
         }
         .scrollIndicators(.hidden)
         .scrollDisabled(store.reordering)
-    }
-
-    private func capsule(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.tint)
-                .padding(.horizontal, 14).frame(height: 36)
-        }
-        .buttonStyle(PressStyle(scale: 0.92))
-        .glassEffect(.regular.interactive(), in: Capsule())
     }
 
     private func progress(_ day: Day) -> some View {

@@ -172,7 +172,7 @@ final class Store {
     var openRequest: OpenRequest?
     /// Paused timers: day → when it was paused (ms). Kept on this phone only: the shared data format has no pause,
     /// so resuming moves the session's start later by the paused time (the web app then shows the same duration).
-    var pausedAt: [String: Double] = [:] { didSet { UserDefaults.standard.set(pausedAt, forKey: "tt.paused") } }                            // the exercise screen is up
+    var pausedAt: [String: Double] = [:] { didSet { UserDefaults.standard.set(pausedAt, forKey: "tt.paused") } }
     var screen = ScreenMetrics()                   // the phone's screen, for keeping a field above the number pad
 
     @ObservationIgnored private var idx: SetIndex?

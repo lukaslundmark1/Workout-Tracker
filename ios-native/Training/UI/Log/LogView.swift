@@ -262,8 +262,7 @@ struct LogPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(CardPressStyle())
-            .card()
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clippedCard()
             .padding(.bottom, 14)
 
             // Note
@@ -278,8 +277,7 @@ struct LogPage: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(CardPressStyle())
-                .card()
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .clippedCard()
                 .padding(.top, -4).padding(.bottom, 10)
                 .accessibilityLabel("Note: \(note). Tap to edit")
                 linkVideoButton(m)
@@ -368,8 +366,7 @@ struct SetRows: View {
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)), removal: .opacity))
             }
         }
-        .card()
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clippedCard()
     }
 
     private func state(_ i: Int, unit: String, pad p: PadState?) -> SetRowState {
@@ -435,8 +432,7 @@ struct Instructions: View {
             }
         }
         .padding(.horizontal, 18)
-        .card()
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clippedCard()
     }
 }
 

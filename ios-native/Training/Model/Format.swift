@@ -106,8 +106,6 @@ enum Fmt {
 
     /// "Wednesday 11 November"
     static func long(_ k: String) -> String { cached(longF, 0, k) }
-    private static let wdF: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "EEE"; return f }()
-    static func weekdayShort(_ k: String) -> String { cached(wdF, 1, k) }
     private static let tinyF: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "d MMM"; return f }()
     /// "9 Nov"
     static func tiny(_ k: String) -> String { cached(tinyF, 2, k) }

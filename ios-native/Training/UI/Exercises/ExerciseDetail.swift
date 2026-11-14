@@ -258,8 +258,7 @@ struct HistoryList: View {
                 if ix == nil, store.logStart(exId, k) != nil {
                     Button { Haptics.select(); openLog = LogRoute(day: k, exId: exId) } label: { dayCard(k, x, prs, tappable: true) }
                         .buttonStyle(CardPressStyle())
-                        .card()
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .clippedCard()
                         .accessibilityHint("Opens the exercise on that day")
                 } else {
                     dayCard(k, x, prs, tappable: false).card()

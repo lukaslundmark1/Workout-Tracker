@@ -18,7 +18,7 @@ extension Color {
     static let green = Color(uiColor: .systemGreen)    // done, active
     static let orange = Color(uiColor: .systemOrange)  // personal records
     /// The number pad: light grey sheet with white keys; dark grey with lighter keys
-    static let padBg = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.11, green: 0.11, blue: 0.118, alpha: 1) : .systemGroupedBackground })
+    static var padBg: Color { popBg }       // the same grey as the pop-ups (#1c1c1e / #f2f2f7)
     static let padKey = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.227, green: 0.227, blue: 0.235, alpha: 1) : .white })
 }
 
@@ -89,6 +89,10 @@ extension View {
     func card(_ radius: CGFloat = 22) -> some View {
         background(Color.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
+    /// A card that also clips what's on it (press highlights, rows) to its rounded corners
+    func clippedCard(_ radius: CGFloat = 22) -> some View {
+        card(radius).clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
 }
 
 // MARK: Sheet colours
@@ -100,7 +104,7 @@ extension View {
     /// A sheet that is a full page in the web app (the exercise screen, History, plans, editors…): solid sheet colours.
     func pageColors() -> some View { presentationBackground(Color.bg) }
     /// A small pop-up sheet: solid #1c1c1e in dark mode instead of iOS 26's see-through glass at partial height.
-    func sheetColors() -> some View { presentationBackground(Color.bg) }
+    func sheetColors() -> some View { pageColors() }
 }
 
 // MARK: Pop-ups over a page sheet

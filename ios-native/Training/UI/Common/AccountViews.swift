@@ -164,8 +164,7 @@ struct DeleteAccountSheet: View {
                         ShareLink(item: url) { Label("Export a copy first", systemImage: "square.and.arrow.down") }
                     }
                 } header: {
-                    (Text("This permanently deletes your account and everything stored about you in the cloud: your training, plans, exercises, friend code, friendships, things you've sent or received, and exercises you shared to the database. It also removes your training from this phone. ")
-                     + Text("This can't be undone.").bold())
+                    Text("This permanently deletes your account and everything stored about you in the cloud: your training, plans, exercises, friend code, friendships, things you've sent or received, and exercises you shared to the database. It also removes your training from this phone. \(Text("This can't be undone.").bold())")
                         .font(.subheadline).foregroundStyle(Color.label2)
                         .textCase(nil).padding(.bottom, 8).padding(.horizontal, -4)
                 }
