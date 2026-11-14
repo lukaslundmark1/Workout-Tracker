@@ -9,6 +9,7 @@ struct LogView: View {
     @State private var pos: Int?
     @State private var finishFor: GroupKey?
     @State private var popUp: LogPopUp?
+    @State private var openedAt = Date()     // pages shown right as the screen opens land their rows one by one
 
     /// The page is known before the screen is drawn (setting it afterwards made the page dots spring in from the top)
     init(day: String, startExId: String, startIndex: Int) {
@@ -26,7 +27,7 @@ struct LogView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.pageId) { i, _ in
-                        LogPage(day: day, idx: i, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, goTo: { exId in
+                        LogPage(day: day, idx: i, openedAt: openedAt, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, goTo: { exId in
                             if let j = items.firstIndex(where: { $0.exId == exId && $0.w == otherGroup }) { Motion.run(Motion.screen) { pos = j } }
                         })
                             .containerRelativeFrame(.horizontal)
@@ -196,6 +197,7 @@ struct LogPage: View {
     @Environment(Store.self) private var store
     let day: String
     let idx: Int
+    var openedAt = Date.distantPast
     var onFinish: (String) -> Void          // finish this page's workout
     var openPopUp: (LogPopUp) -> Void       // note / link video, drawn by the exercise screen (see PopUpHost)
     var goTo: (String) -> Void
@@ -251,7 +253,7 @@ struct LogPage: View {
                         Text(m.prevK.map { "Last time · \(Fmt.short($0))" } ?? "Last time")
                             .font(.system(size: 13, weight: .medium)).foregroundStyle(Color.label2)
                         Group {
-                            if m.prevK != nil { NumText(text: u.compact(m.prevSets), size: 21, weight: .heavy) }
+                            if m.prevK != nil { NumText(text: u.compact(m.prevSets), size: 21, weight: .heavy).modifier(LandIn(openedAt: openedAt, order: 0)) }
                             else { Text("No earlier sessions").font(.system(size: 17, weight: .semibold)) }
                         }
                         .multilineTextAlignment(.leading)
@@ -296,7 +298,7 @@ struct LogPage: View {
 
             if !m.ex.instructions.isEmpty { Instructions(text: m.ex.instructions).padding(.bottom, 14) }
 
-            SetRows(m: m, prId: store.prFor(m.ex.id, day)?.set.id, prChip: store.prChip(m.ex.id, day), frames: frames)
+            SetRows(m: m, prId: store.prFor(m.ex.id, day)?.set.id, prChip: store.prChip(m.ex.id, day), frames: frames, openedAt: openedAt)
 
             // − N sets +
             HStack(spacing: 0) {
@@ -341,6 +343,7 @@ struct SetRows: View {
     let prId: String?
     let prChip: String?
     let frames: RowFrames
+    var openedAt = Date.distantPast
 
     var body: some View {
         let _ = Perf.body("SetRows")
@@ -363,6 +366,7 @@ struct SetRows: View {
             ForEach(0..<m.n, id: \.self) { i in
                 SetRow(r: state(i, unit: unit, pad: p))
                     .equatable()
+                    .modifier(LandIn(openedAt: openedAt, order: i + 1))
                     .id("row\(i)")
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.rows[i] = $0 }
                     .overlay(alignment: .top) { if i > 0 { Divider().padding(.horizontal, 18) } }
@@ -466,4 +470,23 @@ struct PulseDot: UIViewRepresentable {
     }
     func makeUIView(context: Context) -> Dot { Dot() }
     func updateUIView(_ v: Dot, context: Context) {}
+}
+
+/// Opening an exercise: Last time and the set rows land one after another (rising a little and fading in) as the sheet
+/// settles. Only for what's on screen in the first moment after opening; swiping to another page shows it as it is.
+private struct LandIn: ViewModifier {
+    let openedAt: Date
+    let order: Int
+    @State private var landed = true
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: landed ? 0 : 14)
+            .opacity(landed ? 1 : 0)
+            .onAppear {
+                guard !Motion.reduced, Date().timeIntervalSince(openedAt) < 0.3 else { return }
+                landed = false
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.8).delay(0.12 + Double(order) * 0.05)) { landed = true }
+            }
+    }
 }
