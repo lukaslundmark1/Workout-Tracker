@@ -33,18 +33,38 @@ struct RootView: View {
         }
         .onChange(of: store.tab) { _, _ in Haptics.select(); store.padClose() }
         .overlay(alignment: .bottom) { BottomLayer() }
-        .overlay(alignment: .top) { if !store.logOpen { ToastView() } }
+        .overlay(alignment: .top) { RootToast() }
         .background {
             GeometryReader { g in
                 Color.clear.onAppear { measure(g) }.onChange(of: g.size) { measure(g) }
             }
         }
-        .preferredColorScheme(store.data.settings.theme == "light" ? .light : store.data.settings.theme == "dark" ? .dark : nil)
+        .modifier(Appearance())
     }
 
     private func measure(_ g: GeometryProxy) {
         let m = ScreenMetrics(height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom, safeBottom: g.safeAreaInsets.bottom)
         if store.screen != m { store.screen = m }
+    }
+}
+
+// The toast and the appearance setting are their own small views (2026-11-14, performance): read here, they made the
+// whole tab view redraw on every change to the training (each tick, each sync) and each time the exercise screen opened.
+
+/// Toasts over the tabs (the exercise screen shows its own)
+private struct RootToast: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        if !store.logOpen { ToastView() }
+    }
+}
+
+/// Light / dark / like the phone (Settings → Appearance)
+private struct Appearance: ViewModifier {
+    @Environment(Store.self) private var store
+    func body(content: Content) -> some View {
+        let theme = store.data.settings.theme
+        content.preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
     }
 }
 
