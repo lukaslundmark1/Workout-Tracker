@@ -56,6 +56,10 @@ struct WorkoutGroupView: View {
                 }
             }
             .padding(.horizontal, 4)
+            if logged || store.sessionOf(k, group.id) != nil {
+                let (done, total) = counts
+                if total > 0 { WorkoutBar(fraction: finished ? 1 : Double(min(done, total)) / Double(total), done: done, total: total).transition(.opacity) }
+            }
             if !folded {
                 DayExerciseList(k: k, g: group.id, onOpen: onOpen)
                     .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
@@ -91,13 +95,21 @@ struct WorkoutGroupView: View {
         return folded ? summary : nil
     }
 
-    /// "4 exercises · 3 of 12 sets" when folded
-    private var summary: String {
+    /// Sets done and planned in this workout
+    private var counts: (Int, Int) {
         let d = store.dayOf(k)
         let items = group.rows.compactMap { $0 < d.items.count ? d.items[$0] : nil }
         let done = items.reduce(0) { $0 + store.setsOf($1.exId, k, group.id).count }
         let total = items.reduce(0) { $0 + max($1.sets ?? 0, store.setsOf($1.exId, k, group.id).count) }
-        return Fmt.plural(items.count, "exercise") + (done > 0 ? " · \(done) of \(total) sets" : "")
+        return (done, total)
+    }
+
+    /// "4 exercises · 3 of 12 sets" when folded
+    private var summary: String {
+        let d = store.dayOf(k)
+        let n = group.rows.filter { $0 < d.items.count }.count
+        let (done, total) = counts
+        return Fmt.plural(n, "exercise") + (done > 0 ? " · \(done) of \(total) sets" : "")
     }
 }
 
@@ -348,5 +360,25 @@ struct PRSticker: View {
         .shadow(color: Color.orange.opacity(0.4), radius: 4, y: 1)
         .rotationEffect(.degrees(-6))
         .accessibilityLabel("Personal record")
+    }
+}
+
+/// A workout's progress under its name on Today: green running into mint, filling as sets are ticked
+struct WorkoutBar: View {
+    let fraction: Double
+    let done: Int, total: Int
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.fill)
+                Capsule().fill(Grad.done)
+                    .frame(width: max(fraction > 0 ? 6 : 0, g.size.width * fraction))
+                    .shadow(color: Color.green.opacity(0.45), radius: 5)
+            }
+        }
+        .frame(height: 6)
+        .padding(.horizontal, 4).padding(.bottom, 4)
+        .animation(Motion.reduced ? .easeInOut(duration: 0.2) : Motion.screen, value: fraction)
+        .accessibilityElement().accessibilityLabel("Sets done").accessibilityValue("\(done) of \(total)")
     }
 }

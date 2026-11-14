@@ -205,7 +205,6 @@ struct DayPage: View {
     var body: some View {
         let _ = Perf.body("DayPage")
         let day = store.dayOf(k)
-        let logged = store.hasSets(k)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Fmt.long(k))
@@ -214,8 +213,6 @@ struct DayPage: View {
                 Text(store.dayLabel(k))
                     .font(.system(size: 15)).foregroundStyle(Color.label2)
                     .padding(.horizontal, 2).padding(.bottom, 14)
-
-                if !day.items.isEmpty && (day.session != nil || logged) { progress(day) }
 
                 if day.items.isEmpty { empty } else {
                     VStack(spacing: 18) {
@@ -237,27 +234,6 @@ struct DayPage: View {
         }
         .scrollIndicators(.hidden)
         .scrollDisabled(store.reordering)
-    }
-
-    private func progress(_ day: Day) -> some View {
-        let done = { (it: WorkoutItem) in store.setsOf(it.exId, k, it.w ?? otherGroup).count }
-        let total = day.items.reduce(0) { $0 + max($1.sets ?? 0, done($1)) }
-        let doneAll = day.items.reduce(0) { $0 + done($1) }
-        return Group {
-            if total > 0 {
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.fill)
-                        Capsule().fill(doneAll >= total ? Color.green : Color.tint)
-                            .frame(width: g.size.width * CGFloat(doneAll) / CGFloat(total))
-                    }
-                }
-                .frame(height: 5)
-                .padding(.horizontal, 2).padding(.top, -4).padding(.bottom, 16)
-                .animation(Motion.screen, value: doneAll)
-                .accessibilityElement().accessibilityLabel("Sets done").accessibilityValue("\(doneAll) of \(total)")
-            }
-        }
     }
 
     private var empty: some View {
