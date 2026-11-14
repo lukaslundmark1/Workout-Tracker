@@ -367,6 +367,21 @@ final class Store {
         prevBestMemo[key] = .some(b)
         return b
     }
+    /// What a PR beat, for the chip over the set: "+5 kg" heavier than the best set before this day, "+1 rep" at the same
+    /// weight, otherwise just "PR" (a PR is the best estimated 1RM, so it can be lighter with many more reps).
+    func prChip(_ exId: String, _ k: String) -> String? {
+        guard let pr = prFor(exId, k) else { return nil }
+        var best: LoggedSet?
+        for s in exSets(exId) { if s.date >= k { break }; if best == nil || e1rm(s) > e1rm(best!) { best = s } }
+        guard let best else { return "PR" }
+        return Store.chipText(pr.set, beat: best, units)
+    }
+    nonisolated static func chipText(_ s: LoggedSet, beat b: LoggedSet, _ u: Units) -> String {
+        let dw = u.toU(s.weight) - u.toU(b.weight)
+        if dw > 0.04 { return "+\(num((dw * 10).rounded() / 10)) \(u.u)" }
+        if abs(dw) <= 0.04 && s.reps > b.reps { let n = s.reps - b.reps; return "+\(n) \(n == 1 ? "rep" : "reps")" }
+        return "PR"
+    }
     func prFor(_ exId: String, _ k: String) -> (set: LoggedSet, prev: Double, now: Double)? {
         let ss = setsOf(exId, k)
         guard !ss.isEmpty, let pb = prevBest(exId, k) else { return nil }
@@ -484,11 +499,8 @@ final class Store {
         drafts[m.dkey]?[i] = nil
         let prNow = prFor(m.ex.id, k)
         let newPR = prNow != nil && prNow!.set.id == newSet.id && prBefore != newSet.id
-        if newPR, let prNow {
-            Haptics.success(after: 0.14)
-            let u = units
-            showToast(.init(kind: .pr, title: "New personal record", sub: "\(m.ex.name) · est. 1RM \(String(format: "%.1f", (u.toU(prNow.now) * 10).rounded() / 10)) \(u.u)"))
-        }
+        // a PR shows in its set row (orange digits, a chip, a burst); no pop-up since 2026-11-14 (Lukas)
+        if newPR { Haptics.success(after: 0.14) }
         if k == today && !isFinished(k, m.g) {
             let total = max(dayOf(k).items.first { $0.exId == m.ex.id && $0.w == m.g }?.sets ?? 0, m.n)
             let doneNow = setsOf(m.ex.id, k, m.g).count

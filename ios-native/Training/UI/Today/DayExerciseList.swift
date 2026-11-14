@@ -148,6 +148,7 @@ struct DayExerciseList: View {
         let u = store.units
         let sub = s.isEmpty ? Fmt.plural(total, "set") : u.compact(s) + (s.count < total ? " · \(total - s.count) to go" : "")
         let isArmed = armed == ex.id
+        let hasPR = !s.isEmpty && store.prFor(it.exId, k).map { pr in s.contains { $0.id == pr.set.id } } == true
         return HStack(spacing: 0) {
             // ≡ drags straight away
             Image(systemName: "line.3.horizontal")
@@ -161,11 +162,15 @@ struct DayExerciseList: View {
                     ProgressRing(done: s.count, total: total)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ex.name).font(.system(size: 17)).foregroundStyle(Color.primary)
-                        Group {
-                            if s.isEmpty { Text(sub).font(.system(size: 15)).foregroundStyle(Color.label2) }
-                            else { NumText(text: sub, size: 15, weight: .bold) }
+                        HStack(spacing: 7) {
+                            Group {
+                                if s.isEmpty { Text(sub).font(.system(size: 15)).foregroundStyle(Color.label2) }
+                                else { NumText(text: sub, size: 15, weight: .bold) }
+                            }
+                            .lineLimit(2)
+                            if hasPR { PRSticker().fixedSize().transition(.scale(scale: 0.3).combined(with: .opacity)) }
                         }
-                        .lineLimit(2)
+                        .animation(Motion.pop, value: hasPR)
                     }
                     Spacer(minLength: 0)
                 }
@@ -326,5 +331,22 @@ struct LongPressDrag: UIGestureRecognizerRepresentable {
         case .ended, .cancelled, .failed: ended()
         default: break
         }
+    }
+}
+
+/// The orange "PR" sticker on an exercise's row on Today, slapped on slightly crooked
+struct PRSticker: View {
+    @Environment(\.dynamicTypeSize) private var dts
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "flame.fill").font(.system(size: dts.scaled(9), weight: .bold))
+            Text("PR").font(.num(11, .heavy, dts))
+        }
+        .foregroundStyle(.black)
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .background(Grad.prFlat, in: Capsule())
+        .shadow(color: Color.orange.opacity(0.4), radius: 4, y: 1)
+        .rotationEffect(.degrees(-6))
+        .accessibilityLabel("Personal record")
     }
 }

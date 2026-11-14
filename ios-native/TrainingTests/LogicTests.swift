@@ -126,3 +126,16 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(s.padValue, "")                 // nothing above it ticked and no history
     }
 }
+
+final class PRChipTests: XCTestCase {
+    private func set(_ w: Double, _ r: Int) -> LoggedSet { LoggedSet(id: "s", exId: "e", date: "2026-11-14", slot: 0, weight: w, reps: r, ts: 0) }
+    func testChipText() {
+        let kg = Units(imperial: false), lb = Units(imperial: true)
+        XCTAssertEqual(Store.chipText(set(60, 9), beat: set(55, 10), kg), "+5 kg")
+        XCTAssertEqual(Store.chipText(set(62.5, 5), beat: set(60, 5), kg), "+2.5 kg")
+        XCTAssertEqual(Store.chipText(set(60, 9), beat: set(60, 8), kg), "+1 rep")
+        XCTAssertEqual(Store.chipText(set(60, 11), beat: set(60, 8), kg), "+3 reps")
+        XCTAssertEqual(Store.chipText(set(50, 15), beat: set(60, 6), kg), "PR")
+        XCTAssertEqual(Store.chipText(set(60, 5), beat: set(55, 5), lb), "+11 lb")
+    }
+}
