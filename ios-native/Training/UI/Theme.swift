@@ -118,7 +118,16 @@ extension Color {
 
 extension EnvironmentValues {
     /// Set inside a `PopUpHost`: closes the pop-up (views use it instead of `dismiss`, which would close the page)
-    @Entry var popUpClose: (() -> Void)? = nil
+    @Entry var popUpClose: PopUpClose? = nil
+}
+
+/// Closes a pop-up. Equal for the same pop-up host (a bare closure is never equal to the last one, so every view that
+/// read it redrew each time the host did).
+struct PopUpClose: Equatable {
+    let id: UUID
+    let run: () -> Void
+    func callAsFunction() { run() }
+    static func == (a: PopUpClose, b: PopUpClose) -> Bool { a.id == b.id }
 }
 
 extension View {
@@ -147,6 +156,7 @@ struct PopUpHost<Item: Identifiable, Content: View>: View {
     @Binding var item: Item?
     var content: (Item) -> Content
     @State private var drag: CGFloat = 0
+    @State private var closeID = UUID()
     @Environment(\.colorScheme) private var scheme
 
     private var anim: Animation { Motion.reduced ? .easeInOut(duration: 0.2) : Motion.sheet }
@@ -161,7 +171,7 @@ struct PopUpHost<Item: Identifiable, Content: View>: View {
                 .accessibilityHidden(true)
             if let it = item {
                 content(it)
-                    .environment(\.popUpClose, { close() })
+                    .environment(\.popUpClose, PopUpClose(id: closeID) { close() })
                     .background(Color.popBg)
                     .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
                     .shadow(color: .black.opacity(0.18), radius: 20, y: 4)
