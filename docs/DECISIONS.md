@@ -240,6 +240,15 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
   Note and Link video work the same way now. Then the Duration part was redone (Lukas: wheels too low, "clunky"): one
   row "Started 20:36 · [1 h 05 min]" like an iOS Settings row; tapping the value opens the wheels inside the same card.
 
+## Fully native app: "Scoreboard that plays" look (2026-11-14, Lukas)
+- Lukas wanted more personality than a stock Apple app, with the flourish only in the moments that matter. Shown three mocked-up
+  directions (bolder Liquid Glass, lively celebrations, scoreboard numbers), then three mixes; he chose the scoreboard look with lively
+  motion, PRs shown in their set row (no pop-up), the per-workout bar without a "5/12 sets" count, and toned-down confetti (small
+  one-colour streak bursts instead).
+- Heavy rounded digits for numbers; done/PR tinted set boxes; gradients on the existing colour meanings; bursts on tick, PR and the
+  summary; rolling digits; rows landing when an exercise opens; one-shot icon hops. Off with Reduce Motion. Details in ios-native/HANDOFF.md.
+- Review fixes he picked: darker done gradient in light mode, week-strip dates grow less at large text. VoiceOver: not a concern for him.
+
 ## Cloud sync design (v0.11)
 - Local-first. Firestore paths: `users/{uid}/{exercises,workouts,days,sets,plans,meta}/{id}`. `meta/settings` holds the settings and the active plan. Each doc has a `u` (updated) time; deletes are tombstones.
 - Push: diff each record's hash against what was last synced, send in batches, debounced 600 ms.

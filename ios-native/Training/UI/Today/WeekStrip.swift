@@ -57,7 +57,7 @@ struct WeekStrip: View {
             VStack(spacing: 4) {
                 Text(wd).font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(sel ? fg : (isToday ? Color.red : Color.label2))
-                Text("\(Day0.dayOfMonth(k))").numFont(20, .bold).foregroundStyle(fg)
+                Text("\(Day0.dayOfMonth(k))").numFont(20, .bold, cap: 1.15).foregroundStyle(fg)   // seven side by side: they can only grow a little
                     .frame(height: 24)
                 ZStack {
                     if trained { Circle().fill(sel ? fg.opacity(isToday ? 1 : 0.7) : Color.label2) }

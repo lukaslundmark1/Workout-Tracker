@@ -39,24 +39,27 @@ extension DynamicTypeSize {
 
 extension Font {
     /// The scoreboard digits: SF Pro Rounded, heavy by default, following Dynamic Type (pass the view's `dynamicTypeSize`)
-    static func num(_ size: CGFloat, _ weight: Font.Weight = .heavy, _ dts: DynamicTypeSize = .large) -> Font {
-        .system(size: dts.scaled(size), weight: weight, design: .rounded)
+    static func num(_ size: CGFloat, _ weight: Font.Weight = .heavy, _ dts: DynamicTypeSize = .large, cap: CGFloat = 1.5) -> Font {
+        .system(size: dts.scaled(size, cap: cap), weight: weight, design: .rounded)
     }
 }
 
 private struct NumFont: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dts
-    let size: CGFloat, weight: Font.Weight
-    func body(content: Content) -> some View { content.font(.num(size, weight, dts)).monospacedDigit() }
+    let size: CGFloat, weight: Font.Weight, cap: CGFloat
+    func body(content: Content) -> some View { content.font(.num(size, weight, dts, cap: cap)).monospacedDigit() }
 }
 extension View {
     /// Scoreboard digits (see `Font.num`) that follow Dynamic Type
-    func numFont(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> some View { modifier(NumFont(size: size, weight: weight)) }
+    func numFont(_ size: CGFloat, _ weight: Font.Weight = .heavy, cap: CGFloat = 1.5) -> some View { modifier(NumFont(size: size, weight: weight, cap: cap)) }
 }
 
 /// The four colours with a little life in them. Same meanings (DECISIONS → Design direction), now gradients.
 enum Grad {
-    static let done = LinearGradient(colors: [Color(uiColor: .systemGreen), Color(uiColor: .systemMint)], startPoint: .leading, endPoint: .trailing)
+    // mint is too faint on white, so in light mode the done gradient runs a deeper green into teal
+    private static let doneStart = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.12, green: 0.6, blue: 0.28, alpha: 1) })
+    private static let doneEnd = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemMint : UIColor(red: 0, green: 0.53, blue: 0.53, alpha: 1) })
+    static let done = LinearGradient(colors: [doneStart, doneEnd], startPoint: .leading, endPoint: .trailing)
     // yellow is unreadable on white, so in light mode the PR gradient runs orange → deep orange
     private static let prTop = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemYellow : .systemOrange })
     private static let prEnd = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.86, green: 0.36, blue: 0, alpha: 1) })

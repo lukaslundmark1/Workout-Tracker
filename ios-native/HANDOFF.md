@@ -10,6 +10,20 @@ accounts + sync and the day overhaul. **Read in this order:** `../CLAUDE.md` (ho
 code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` → "Performance (v0.26)"
 describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures) apply here.
 
+## Look: "Scoreboard that plays" (2026-11-14 → 20, local commits after `c266c19`, not pushed)
+Lukas asked for more flourish in the moments that matter, picked a mix of two mocked-up directions (scoreboard numbers + lively
+celebrations) and approved an 8-step list. All built, checked in light/dark and frame by frame, tests pass.
+- **Numbers:** `Font.num` / `.numFont(size, weight, cap:)` / `NumText` (Theme.swift): heavy SF Rounded digits that follow Dynamic Type
+  up to `cap` (1.5; week strip 1.15). Done set boxes tint green, PR boxes orange. Colours as gradients: `Grad.done`, `Grad.pr`
+  (both darker in light mode for contrast), `Grad.prFlat` (chips), `Grad.action` (Finish buttons: `PrimaryButton(finish: true)`).
+- **Moments:** `Burst` (one-shot streak ring, keyframes, own small view) on a tick (green), a PR (orange, bigger) and the summary
+  check; digits roll up on a tick (`SetRow.roll`); PR chip "+5 kg / +1 rep / PR" over the weight (`Store.prChip`, `chipText`, tested);
+  `PRSticker` on Today rows; `WorkoutBar` under each workout (replaced the day bar); `LandIn` rows land one by one when an exercise
+  opens; `BounceOnce` / `summaryHop` one-shot SF Symbol hops. Everything is skipped with Reduce Motion (checked).
+- **Removed at Lukas's request:** the "New personal record" pop-up (the PR shows in its row; haptic kept). He said VoiceOver doesn't matter.
+- Symbol effects in the system toolbar don't show (tried on the timer's Start icon): don't put flourishes there.
+- Left as is (pre-existing): most text uses fixed sizes, so at large text sizes numbers grow and labels don't.
+
 ## Cleanup and redraws (2026-11-14, 4 local commits after `8de76cf`, not pushed)
 Lukas asked for cleanup and speed with nothing visible changing. Done, and checked against the previous build with the
 same data and the same scripted taps (Release, `-perfData 104 -perfLog 1`): every recorded animation (open an exercise,
