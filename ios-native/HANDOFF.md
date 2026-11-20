@@ -1,10 +1,11 @@
-# Handoff: Training β (native SwiftUI app), next up: more small visual changes
+# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after trying the new look
 
-Updated 2026-11-12 (night) after a performance session (below, committed as `a745eb9`). **Next session (Lukas): a few
-visual changes, minor things.** He'll say what; small UI changes are "just do them" (see his preferences at the end), then
-verify each in the Simulator, light + dark, frame by frame if it moves, and keep the performance rules below in mind. Before that, a feature session: calendar from the month
-name, videos linked to sets, History days open the exercise screen, video sound on silent, smooth kg ↔ Reps switch; and a polish session, Friends,
-accounts + sync and the day overhaul. **Read in this order:** `../CLAUDE.md` (how Lukas works), this file,
+Updated 2026-11-20 after the "Scoreboard that plays" look (section right below; 9 local commits `d8285d1`…`5af7f94` after
+`c266c19`, **not pushed**). **Next session, first thing:** ask Lukas how the new look feels on his iPhone (he needs ▶ in Xcode
+to get it): ticking a set, a PR, opening an exercise, finishing. Expect small tweaks by feel ("too much", "too slow", a colour).
+Small UI changes are "just do them"; verify each on the second Simulator in light + dark, record anything that moves and look
+at the frames, run the tests, commit locally, don't push. Still unasked from earlier: how the performance work and the 2026-11-14
+cleanup feel on the phone. **Read in this order:** `../CLAUDE.md` (how Lukas works), this file,
 `../docs/NATIVE-REBUILD.md` (the original plan and the data format), the "Fully native app" entries in
 `../docs/DECISIONS.md` (every choice and why), `README.md` here. The web app (`../app.js`) is the reference: when docs and
 code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` → "Performance (v0.26)"
@@ -22,7 +23,14 @@ celebrations) and approved an 8-step list. All built, checked in light/dark and 
   opens; `BounceOnce` / `summaryHop` one-shot SF Symbol hops. Everything is skipped with Reduce Motion (checked).
 - **Removed at Lukas's request:** the "New personal record" pop-up (the PR shows in its row; haptic kept). He said VoiceOver doesn't matter.
 - Symbol effects in the system toolbar don't show (tried on the timer's Start icon): don't put flourishes there.
-- Left as is (pre-existing): most text uses fixed sizes, so at large text sizes numbers grow and labels don't.
+- Left as is (pre-existing): most text uses fixed sizes, so at large text sizes numbers grow and labels don't. Lukas didn't pick
+  this one from the review; offer it again only if he raises text size.
+- Rules for more of this: flourish only in moments (tick, PR, open, finish, something arriving), never on idle screens; one-shot
+  animations only (keyframes / `.nonRepeating` symbol effects), each in its own small view; always a Reduce Motion path
+  (`Motion.reduced` → no burst/roll/hop, plain fade); new gradients need a light-mode variant checked on white.
+- How it was decided: HTML mockups (Today + exercise screen, dark) rendered with a tiny WKWebView snapshot script, sent as
+  images. Playwright's Chromium lacks SF Rounded, so WebKit was used. Those scripts lived in the session scratchpad and are gone;
+  recreate if he wants mockups again (it took ~15 minutes).
 
 ## Cleanup and redraws (2026-11-14, 4 local commits after `8de76cf`, not pushed)
 Lukas asked for cleanup and speed with nothing visible changing. Done, and checked against the previous build with the
@@ -81,10 +89,11 @@ swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame
   Finish is still a normal sheet. History and Add exercise from the exercise screen are still full sheets.
 
 ## Where things stand
-- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 69 unit tests pass. Lukas has the project
+- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 70 unit tests pass. Lukas has the project
   open in Xcode with his Team set; he presses ▶ to put it on his iPhone (every native change needs ▶ again).
-- `main` is at `a745eb9` "native: performance and battery" (before it: "native: polish, calendar, videos on sets, History
-  → day"). Everything is committed; **nothing is pushed.** Pushing only publishes
+- `main` is at `5af7f94` "native: review fixes, notes for the new look" (the look: `d8285d1`…; before that the cleanup after
+  `8de76cf` and `a745eb9` "native: performance and battery"). Everything native is committed; **nothing is pushed.**
+  `CLAUDE.md` has an uncommitted edit by Lukas, and there are stray `.DS_Store` files: leave both alone. Pushing only publishes
   the folder on GitHub Pages; it doesn't change the web app. Commit style: `native: <what>` + bullets.
 - `GoogleService-Info.plist` is in `Training/` (Lukas registered the iOS app in Firebase on 2026-11-11), so sign-in works.
   Whether he has signed in with his real account on the β app is unknown: ask before testing anything that would touch it.
@@ -283,7 +292,7 @@ account untouched); the stale-sync-state case above.
   Run them on a simulator **other** than the one you're looking at (a test run can shut that one down).
   If every run fails with "failed to launch … No such process" (no crash report), the default build folder is stale:
   add `-derivedDataPath <scratch folder>` for a fresh build (2026-11-12).
-  69 tests (thousands of checks): performance (`PerformanceTests`: day maths = Calendar, in-place index and remembered days
+  70 tests (thousands of checks; `PRChipTests` is new): performance (`PerformanceTests`: day maths = Calendar, in-place index and remembered days
   = a rebuild after 300 random ticks/edits, file writes in order, chart thinning), friends (`FriendsTests`: gift import = app.js on a messy gift, codes, links, profiles), per-workout timers (`SessionTests`), day groups and Move (`DayGroupsTests`), sync (`SyncTests`: what's sent, merging, web-shaped documents, hash/friend code = app.js), logic, sanitizers (must equal app.js on a messy file), schedule (replays 1,500 steps recorded from
   app.js's own plan code; regenerate with `node ios-native/dev/schedule-fixtures.js`), workouts, exercises, sessions, reorder.
   For new ported logic, get expected values from app.js itself (node) rather than by hand: two hand-written expectations
@@ -291,7 +300,15 @@ account untouched); the stale-sync-state case above.
 - Animations: screenshots lag ~1 s and can't show motion. Record and look frame by frame:
   `xcrun simctl io booted recordVideo --codec=h264 --force out.mp4` (stop with `kill -INT`), then
   `swift ios-native/dev/frames.swift out.mp4 dir 30 4` and `swift ios-native/dev/montage.swift dir 0 80 2 0.5 m.png`.
-  That's how the "page dots hop in" bug was found.
+  That's how the "page dots hop in" bug was found. For small things (a tick, a chip, an icon) a crop of the same region
+  across frames works better than `montage.swift`: write a ~30-line Swift script that crops x/y/w/h fractions from every Nth
+  frame into a grid with frame numbers (the one used on 2026-11-14 was in the scratchpad, gone). `recordVideo` starts ~1–2 s
+  late and the tap lands later than you think: extract the whole recording, overview every 10th frame, then zoom in.
+- Reduce Motion in the Simulator: `xcrun simctl spawn <UDID> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`
+  then relaunch the app (set it back to false after). Largest text: `xcrun simctl ui <UDID> content_size accessibility-extra-extra-extra-large`
+  (back with `large`). A fresh install (`simctl uninstall` + install) gives sample data dated around today.
+- Tapping a week-strip day and tapping again before the page settles leaves the page on the old day (known glitch below):
+  relaunch the app rather than fighting it.
 - The Simulator's injected drags send few touch points (a fast `touch_path` loses the start of the movement); use many
   points ~60 ms apart. Text typed with the tool can arrive after your next tap.
 - Swift: default actor isolation is MainActor; model types and pure helpers are `nonisolated`. Firebase callbacks arrive
@@ -325,7 +342,9 @@ account untouched); the stale-sync-state case above.
   (Photos ids, thumbnails, playback, movie sound).
 - `UI/RootView` tabs + floating rest/toasts · `Today/` (TodayView, WeekStrip, DayExerciseList + WorkoutGroupView, MoveSheet, CalendarSheet = MonthGrid + CalendarDay) ·
   `Log/` (LogView sheet, SetRow, NumberPad, VideoViews = Link video / thumbnails / player) · `Workouts/` · `Exercises/` · `Summary/` · `Friends/` · `Common/` (Finish, Add, Note,
-  Settings sheets; `AccountViews` sign in / sign out / delete account; RestPill, Toast) · `Theme.swift` colours, springs (`Motion`), haptics.
+  Settings sheets; `AccountViews` sign in / sign out / delete account; RestPill, Toast) · `Theme.swift` colours, springs (`Motion`), haptics,
+  and the look's pieces: `Font.num`/`numFont`/`NumText`, `Grad`, `Burst`, `BounceOnce`. `LandIn` is in LogView.swift; `WorkoutBar` and
+  `PRSticker` in DayExerciseList.swift; the PR chip and tints in SetRow.swift; `Store.prChip`/`chipText` in Store.swift.
 
 ## Lukas's preferences (learned so far)
 - Things slide up from the bottom and go back down; Apple's design language, springs with weight, haptics everywhere.
@@ -335,3 +354,6 @@ account untouched); the stale-sync-state case above.
 - He's happy to make product calls when given 2–4 concrete options with a recommendation (AskUserQuestion worked well);
   he picked the native-only route for things the web app can't represent.
 - He tests by feel on the real phone and reports several issues at once; fix all, verify each in the Simulator.
+- For a big look change he wants to see mocked-up options first (images, same screens for each), then mixes, then an approved list.
+  He liked the playful direction (animated icons, celebrations) but found multicolour confetti too much: keep bursts small, one colour.
+- Pop-ups for things already shown on screen feel redundant to him (removed the PR pop-up). VoiceOver isn't a concern for him.
