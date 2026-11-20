@@ -169,7 +169,7 @@ struct DayExerciseList: View {
         let u = store.units
         let sub = s.isEmpty ? Fmt.plural(total, "set") : u.compact(s) + (s.count < total ? " · \(total - s.count) to go" : "")
         let isArmed = armed == ex.id
-        let hasPR = !s.isEmpty && store.prFor(it.exId, k).map { pr in s.contains { $0.id == pr.set.id } } == true
+        let hasPR = !store.setPRs(it.exId, k, s).isEmpty
         return HStack(spacing: 0) {
             // ≡ drags straight away
             Image(systemName: "line.3.horizontal")

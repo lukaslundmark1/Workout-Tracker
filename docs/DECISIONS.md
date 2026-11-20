@@ -249,6 +249,20 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
   summary; rolling digits; rows landing when an exercise opens; one-shot icon hops. Off with Reduce Motion. Details in ios-native/HANDOFF.md.
 - Review fixes he picked: darker done gradient in light mode, week-strip dates grow less at large text. VoiceOver: not a concern for him.
 
+## Fully native app: PRs per set and last week's values (2026-11-20, Lukas)
+- **A set that beats the same set last time is a PR** (set 2 against set 2 of the last session of that exercise), even when
+  another set that day has a higher estimated 1RM. Lukas: "the second set should also count". Beating = heavier with at least
+  as many reps, more reps at least as heavy, or heavier with fewer reps when the estimated 1RM went up (he chose to count that).
+  Lighter with more reps doesn't count. A set with no set of its own last time can only be a best ever.
+- Look (he picked it from three options): every such set gets the orange PR look in its row with a chip saying what improved
+  ("+1 rep", "+2.5 kg" against last time's set); the day's best ever (the old PR rule, unchanged) gets a trophy in its chip
+  ("🏆 +2.5 kg", against the best before that day). Both get the orange burst and PR haptic.
+- Also on Today's PR sticker and in the summary's Personal records (trophy line for a best ever with "Also set 2 +1 rep",
+  ↑ line "Beat last time: set 3 +1 rep" otherwise). History and charts still mark best-ever sets only. β only; the web app
+  still has one PR per exercise per day.
+- **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
+  just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
+
 ## Cloud sync design (v0.11)
 - Local-first. Firestore paths: `users/{uid}/{exercises,workouts,days,sets,plans,meta}/{id}`. `meta/settings` holds the settings and the active plan. Each doc has a `u` (updated) time; deletes are tombstones.
 - Push: diff each record's hash against what was last synced, send in batches, debounced 600 ms.

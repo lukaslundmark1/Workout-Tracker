@@ -46,12 +46,20 @@ struct SummaryView: View {
                                 if i > 0 { Divider().padding(.leading, 60) }
                                 Button { go(p.id) } label: {
                                     HStack(spacing: 12) {
-                                        Image(systemName: "trophy.fill").foregroundStyle(Color.orange)
+                                        // trophy: a best ever; arrow: sets that beat the same set last time
+                                        Image(systemName: p.best != nil ? "trophy.fill" : "arrow.up").foregroundStyle(Color.orange)
+                                            .font(.system(size: 15, weight: .bold))
                                             .frame(width: 32, height: 32).background(Color.orange.opacity(0.16), in: Circle())
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(p.name).foregroundStyle(Color.primary)
-                                            Text("Est. 1RM \(fmtStat(u.toU(p.now), .e1rm)) \(u.u) · up \(fmtStat(u.toU(p.now - p.prev), .e1rm)) \(u.u)")
-                                                .font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
+                                            if let b = p.best {
+                                                Text("Est. 1RM \(fmtStat(u.toU(b.now), .e1rm)) \(u.u) · up \(fmtStat(u.toU(b.now - b.prev), .e1rm)) \(u.u)")
+                                                    .font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
+                                            }
+                                            if !p.ups.isEmpty {
+                                                Text(upsText(p))
+                                                    .font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
+                                            }
                                         }
                                         Spacer(minLength: 4)
                                         NumText(text: u.setText(p.set), size: 17, weight: .heavy, digits: AnyShapeStyle(Grad.pr))
@@ -137,6 +145,10 @@ struct SummaryView: View {
         .card()
     }
 
+    /// "Beat last time: set 2 +1 rep, set 3 +2.5 kg", or under a best ever "Also set 2 +1 rep"
+    private func upsText(_ p: WorkoutSummary.PR) -> String {
+        (p.best != nil ? "Also " : "Beat last time: ") + p.ups.map { "set \($0.n) \($0.chip)" }.joined(separator: ", ")
+    }
     private func header(_ t: String) -> some View {
         Text(t).font(.system(size: 20, weight: .bold)).frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4).padding(.top, 26).padding(.bottom, 8)

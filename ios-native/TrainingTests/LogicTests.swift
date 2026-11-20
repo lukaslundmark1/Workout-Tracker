@@ -64,6 +64,38 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(s.prFor("a", "2026-11-07"), "doesn't beat 82.5 × 8")
     }
 
+    func testBeatsLastTime() {
+        func x(_ w: Double, _ r: Int) -> LoggedSet { LoggedSet(id: "s", exId: "e", date: "2026-11-14", slot: 0, weight: w, reps: r, ts: 0) }
+        XCTAssertTrue(Store.beats(x(80, 9), x(80, 8)), "more reps, same weight")
+        XCTAssertTrue(Store.beats(x(82.5, 8), x(80, 8)), "heavier, same reps")
+        XCTAssertTrue(Store.beats(x(82.5, 9), x(80, 8)))
+        XCTAssertTrue(Store.beats(x(85, 6), x(80, 8)), "heavier, fewer reps, higher est. 1RM")
+        XCTAssertFalse(Store.beats(x(85, 5), x(80, 8)), "heavier, fewer reps, lower est. 1RM")
+        XCTAssertFalse(Store.beats(x(80, 8), x(80, 8)), "the same")
+        XCTAssertFalse(Store.beats(x(77.5, 12), x(80, 8)), "lighter doesn't count")
+        XCTAssertFalse(Store.beats(x(82.5, 6), x(80, 8)), "heavier, two reps fewer, lower est. 1RM")
+    }
+
+    func testSetPRs() {
+        // Lukas's case: set 1 the same as last week, set 2 one rep more (a lower est. 1RM than set 1) → set 2 is a PR
+        let s = store([
+            set("a", "2026-11-01", 0, 100, 5), set("a", "2026-11-01", 1, 80, 8),
+            set("a", "2026-11-08", 0, 100, 5), set("a", "2026-11-08", 1, 80, 9), set("a", "2026-11-08", 2, 80, 6),
+        ])
+        XCTAssertTrue(s.setPRs("a", "2026-11-01", s.setsOf("a", "2026-11-01")).isEmpty, "the first session doesn't count")
+        let prs = s.setPRs("a", "2026-11-08", s.setsOf("a", "2026-11-08"))
+        XCTAssertEqual(Set(prs.keys), ["a-2026-11-08-1"], "set 3 has no set 3 last time")
+        XCTAssertEqual(prs["a-2026-11-08-1"]?.chip, "+1 rep")
+        XCTAssertEqual(prs["a-2026-11-08-1"]?.best, false)
+        // a best ever gets the trophy; another set beating last time keeps its own chip
+        s.data.sets.append(set("a", "2026-11-15", 0, 102.5, 5))
+        s.data.sets.append(set("a", "2026-11-15", 1, 82.5, 9))
+        let p2 = s.setPRs("a", "2026-11-15", s.setsOf("a", "2026-11-15"))
+        XCTAssertEqual(p2["a-2026-11-15-0"], SetPR(chip: "+2.5 kg", best: true, beat: s.setsOf("a", "2026-11-08")[0]))
+        XCTAssertEqual(p2["a-2026-11-15-1"]?.chip, "+2.5 kg")
+        XCTAssertEqual(p2["a-2026-11-15-1"]?.best, false)
+    }
+
     func testSuggestions() {
         var day = Day(); day.items = [WorkoutItem(exId: "a", sets: 4)]
         let s = store([
@@ -73,8 +105,10 @@ final class LogicTests: XCTestCase {
         let m = s.logModel("2026-11-04", 0)!
         XCTAssertEqual(m.n, 4)
         XCTAssertEqual(m.prevK, "2026-11-01")
-        // closest finished set above it today
-        XCTAssertEqual(s.suggest(m, 1), Draft(w: "82.5", r: "6"))
+        // a row with its own set last time keeps it after the set above is ticked (2026-11-20)
+        XCTAssertEqual(s.suggest(m, 1), Draft(w: "80", r: "7"))
+        // past the end of last time → the closest finished set above it today
+        XCTAssertEqual(s.suggest(m, 3), Draft(w: "82.5", r: "6"))
         // nothing ticked above → same set last time; past the end → last set last time
         s.data.sets = s.data.sets.filter { $0.date != "2026-11-04" }
         let m2 = s.logModel("2026-11-04", 0)!

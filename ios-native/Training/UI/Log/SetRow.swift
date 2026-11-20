@@ -14,6 +14,7 @@ struct SetRowState: Equatable {
     var badW: Bool, badR: Bool                     // empty field on a tick: flashes red
     var isPR: Bool
     var prChip: String                             // "+5 kg", "+1 rep" or "PR"
+    var prBest: Bool                               // also the best ever: a trophy in the chip
     var animateTick: Bool                          // just ticked: the tick pops and draws its check
 }
 
@@ -51,7 +52,11 @@ struct SetRow: View, Equatable {
                 .overlay(alignment: .topLeading) {
                     if r.isPR {
                         // what the PR beat, popping up over the weight
-                        Text(r.prChip).font(.num(12, .heavy, dts)).foregroundStyle(.black)
+                        HStack(spacing: 3) {
+                            if r.prBest { Image(systemName: "trophy.fill").font(.system(size: dts.scaled(10), weight: .bold)) }
+                            Text(r.prChip).font(.num(12, .heavy, dts))
+                        }
+                        .foregroundStyle(.black)
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(Grad.prFlat, in: Capsule())
                             .shadow(color: Color.orange.opacity(0.45), radius: 6, y: 2)

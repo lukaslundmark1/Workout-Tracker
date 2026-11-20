@@ -91,6 +91,13 @@ struct ToastMsg: Equatable, Identifiable {
     var sub: String?
 }
 
+/// A PR set: it beat the same set last time (`beat`), and/or it's the day's best ever (`best`, a trophy in its chip).
+struct SetPR: Equatable {
+    var chip: String                               // "+2.5 kg", "+1 rep" or "PR"
+    var best: Bool
+    var beat: LoggedSet?
+}
+
 /// What the exercise screen needs for one exercise of a day (the web app's `logModel`).
 struct LogModel {
     var k: String
@@ -382,6 +389,29 @@ final class Store {
         if abs(dw) <= 0.04 && s.reps > b.reps { let n = s.reps - b.reps; return "+\(n) \(n == 1 ? "rep" : "reps")" }
         return "PR"
     }
+    /// Set N beats set N of last time (2026-11-20, Lukas): heavier with at least as many reps, more reps at least as heavy,
+    /// or heavier with fewer reps when the estimated 1RM went up.
+    nonisolated static func beats(_ s: LoggedSet, _ p: LoggedSet) -> Bool {
+        let dw = s.weight - p.weight, eps = 0.01
+        if dw > eps { return s.reps >= p.reps || e1rm(s) > e1rm(p) + 1e-6 }
+        return dw >= -eps && s.reps > p.reps
+    }
+    /// The PR sets among `sets` (one exercise on day `k`, usually one workout's): every set that beats the same set last
+    /// time, plus the day's best-ever set (`prFor`, marked `best`, its chip against the best before this day).
+    func setPRs(_ exId: String, _ k: String, _ sets: [LoggedSet]) -> [String: SetPR] {
+        guard !sets.isEmpty else { return [:] }
+        var out: [String: SetPR] = [:]
+        if let pk = prevDateOf(exId, k) {
+            let prev = setsOf(exId, pk)
+            for s in sets where s.slot >= 0 && s.slot < prev.count && Store.beats(s, prev[s.slot]) {
+                out[s.id] = SetPR(chip: Store.chipText(s, beat: prev[s.slot], units), best: false, beat: prev[s.slot])
+            }
+        }
+        if let pr = prFor(exId, k), sets.contains(where: { $0.id == pr.set.id }), let chip = prChip(exId, k) {
+            out[pr.set.id] = SetPR(chip: chip, best: true, beat: out[pr.set.id]?.beat)
+        }
+        return out
+    }
     func prFor(_ exId: String, _ k: String) -> (set: LoggedSet, prev: Double, now: Double)? {
         let ss = setsOf(exId, k)
         guard !ss.isEmpty, let pb = prevBest(exId, k) else { return nil }
@@ -405,12 +435,15 @@ final class Store {
     }
 
     /// Suggested values for a row that isn't done yet:
-    /// what you typed → the closest finished set above it today → same set last time → last set last time.
+    /// what you typed → same set last time → the closest finished set above it today → last set last time.
+    /// (Since 2026-11-20, Lukas: a row that has its own set from last time keeps it when you tick the set above; only a
+    /// row with nothing of its own copies the set above.)
     func suggest(_ m: LogModel, _ i: Int) -> Draft {
         if let d = drafts[m.dkey]?[i] { return d }
+        if i < m.prevSets.count { let p = m.prevSets[i]; return Draft(w: units.w(p.weight), r: String(p.reps)) }
         var j = i - 1
         while j >= 0 { if let s = m.bySlot[j] { return Draft(w: units.w(s.weight), r: String(s.reps)) }; j -= 1 }
-        if let p = (i < m.prevSets.count ? m.prevSets[i] : m.prevSets.last) { return Draft(w: units.w(p.weight), r: String(p.reps)) }
+        if let p = m.prevSets.last { return Draft(w: units.w(p.weight), r: String(p.reps)) }
         return Draft(w: "", r: "")
     }
     /// What a row's fields show.
@@ -484,7 +517,6 @@ final class Store {
             Haptics.error(); return
         }
         Haptics.impact()
-        let prBefore = prFor(m.ex.id, k)?.set.id
         let newSet = LoggedSet(id: newId(), exId: m.ex.id, date: k, slot: i, weight: units.fromU(w), reps: r, ts: nowMs(), w: m.g,
                                v: keptVideos.removeValue(forKey: m.dkey + "|\(i)"))
         var d = data
@@ -497,8 +529,7 @@ final class Store {
         commitSets(d) { $0.insert(newSet) }
         justTicked = newSet.id
         drafts[m.dkey]?[i] = nil
-        let prNow = prFor(m.ex.id, k)
-        let newPR = prNow != nil && prNow!.set.id == newSet.id && prBefore != newSet.id
+        let newPR = setPRs(m.ex.id, k, [newSet])[newSet.id] != nil
         // a PR shows in its set row (orange digits, a chip, a burst); no pop-up since 2026-11-14 (Lukas)
         if newPR { Haptics.success(after: 0.14) }
         if k == today && !isFinished(k, m.g) {

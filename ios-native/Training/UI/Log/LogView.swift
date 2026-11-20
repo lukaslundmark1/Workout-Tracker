@@ -298,7 +298,7 @@ struct LogPage: View {
 
             if !m.ex.instructions.isEmpty { Instructions(text: m.ex.instructions).padding(.bottom, 14) }
 
-            SetRows(m: m, prId: store.prFor(m.ex.id, day)?.set.id, prChip: store.prChip(m.ex.id, day), frames: frames, openedAt: openedAt)
+            SetRows(m: m, prs: store.setPRs(m.ex.id, day, m.today), frames: frames, openedAt: openedAt)
 
             // − N sets +
             HStack(spacing: 0) {
@@ -340,8 +340,7 @@ struct LogPage: View {
 struct SetRows: View {
     @Environment(Store.self) private var store
     let m: LogModel
-    let prId: String?
-    let prChip: String?
+    let prs: [String: SetPR]                       // PR sets by id (beat the same set last time, or best ever)
     let frames: RowFrames
     var openedAt = Date.distantPast
 
@@ -381,10 +380,11 @@ struct SetRows: View {
         let v = store.rowValues(m, i)
         let here = p?.i == i
         let bad = store.bad
+        let pr = done.flatMap { prs[$0.id] }
         return SetRowState(k: m.k, idx: m.idx, exId: m.ex.id, g: m.g, i: i, done: done, w: v.w, r: v.r, unit: unit,
                            active: here ? p?.field : nil, fresh: here && p?.fresh == true,
                            badW: bad.contains(m.dkey + "|\(i)|w"), badR: bad.contains(m.dkey + "|\(i)|r"),
-                           isPR: prId != nil && done?.id == prId, prChip: prChip ?? "PR",
+                           isPR: pr != nil, prChip: pr?.chip ?? "PR", prBest: pr?.best == true,
                            animateTick: done != nil && store.justTicked == done?.id)
     }
 }

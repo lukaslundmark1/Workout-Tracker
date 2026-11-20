@@ -107,5 +107,8 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(sum.exercises[0].delta, .up(6))           // 85 vs 80 × 8: +6.25 % → 6
         XCTAssertEqual(sum.exercises[1].delta, .down(4))         // 57.5 vs 60 × 10: −4.17 % → 4
         XCTAssertEqual(sum.prs.map(\.id), ["a"])
+        XCTAssertEqual(sum.prs[0].set.weight, 85)
+        XCTAssertNotNil(sum.prs[0].best)
+        XCTAssertTrue(sum.prs[0].ups.isEmpty)
     }
 }

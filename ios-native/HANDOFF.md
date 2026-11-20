@@ -11,6 +11,16 @@ cleanup feel on the phone. **Read in this order:** `../CLAUDE.md` (how Lukas wor
 code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` → "Performance (v0.26)"
 describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures) apply here.
 
+## PRs per set + last week's values (2026-11-20, local commit, not pushed)
+Lukas asked for two things; both built, checked in the Simulator (light + dark) and covered by tests (72 pass).
+- **PR per set:** `Store.beats` (set N vs set N last time) + `Store.setPRs(exId, k, sets)` → `[setId: SetPR]` (chip, `best`
+  = the old `prFor` best ever → trophy in the chip). Used by `SetRows` (exercise screen), Today's `PRSticker`, the tick's PR
+  haptic and `summary()` (`WorkoutSummary.PR` now has `best?` and `ups`). History/charts (`prSets`) unchanged on purpose.
+  Rules and his choices: DECISIONS → "PRs per set and last week's values".
+- **Suggestions:** `Store.suggest` order is now typed → same set last time → closest done set above → last time's last set.
+  "Log the N unticked sets as shown" on Finish follows it.
+- Not felt on the phone yet: ask how the PR chips feel (too many orange rows?) after he presses ▶.
+
 ## Look: "Scoreboard that plays" (2026-11-14 → 20, local commits after `c266c19`, not pushed)
 Lukas asked for more flourish in the moments that matter, picked a mix of two mocked-up directions (scoreboard numbers + lively
 celebrations) and approved an 8-step list. All built, checked in light/dark and frame by frame, tests pass.
@@ -89,7 +99,7 @@ swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame
   Finish is still a normal sheet. History and Add exercise from the exercise screen are still full sheets.
 
 ## Where things stand
-- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 70 unit tests pass. Lukas has the project
+- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 72 unit tests pass. Lukas has the project
   open in Xcode with his Team set; he presses ▶ to put it on his iPhone (every native change needs ▶ again).
 - `main` is at `5af7f94` "native: review fixes, notes for the new look" (the look: `d8285d1`…; before that the cleanup after
   `8de76cf` and `a745eb9` "native: performance and battery"). Everything native is committed; **nothing is pushed.**

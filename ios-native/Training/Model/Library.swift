@@ -365,7 +365,12 @@ nonisolated func fmtStat(_ v: Double, _ s: StatKind) -> String {
 struct WorkoutSummary {
     enum Delta: Equatable { case first, up(Int), down(Int), same }
     struct ExRow: Identifiable { var id: String; var name: String; var sets: Int; var best: LoggedSet; var delta: Delta }
-    struct PR: Identifiable { var id: String; var name: String; var now: Double; var prev: Double; var set: LoggedSet }
+    /// An exercise with PRs: its best-ever set (`best`: estimated 1RM now and before), and the sets that beat the same set
+    /// last time (`ups`: set number and chip, e.g. (2, "+1 rep")). `set` is the one shown on the right.
+    struct PR: Identifiable {
+        struct Best { var now: Double; var prev: Double }
+        var id: String; var name: String; var set: LoggedSet; var best: Best?; var ups: [(n: Int, chip: String)]
+    }
     var title: String
     var durationMs: Double?
     var sets: Int
@@ -394,8 +399,15 @@ extension Store {
             return .init(id: id, name: exById(id)!.name, sets: mine.count, best: best, delta: delta)
         }
         let prs = exIds.compactMap { id -> WorkoutSummary.PR? in
-            guard let p = prFor(id, k) else { return nil }
-            return .init(id: id, name: exById(id)!.name, now: p.now, prev: p.prev, set: p.set)
+            let mine = g.map { setsOf(id, k, $0) } ?? setsOf(id, k)
+            let marks = setPRs(id, k, mine)
+            guard !marks.isEmpty else { return nil }
+            let prSets = mine.filter { marks[$0.id] != nil }
+            let top = prSets.dropFirst().reduce(prSets[0]) { e1rm($1) > e1rm($0) ? $1 : $0 }
+            let bestSet = prSets.first { marks[$0.id]!.best }
+            let best = bestSet.flatMap { _ in prFor(id, k) }.map { WorkoutSummary.PR.Best(now: $0.now, prev: $0.prev) }
+            let ups = prSets.filter { !marks[$0.id]!.best }.map { (n: $0.slot + 1, chip: marks[$0.id]!.chip) }
+            return .init(id: id, name: exById(id)!.name, set: bestSet ?? top, best: best, ups: ups)
         }
         let dur: Double? = g.map { sessionOf(k, $0).flatMap { s in s.end.map { $0 - s.start } } } ?? (isFinished(k) ? dayDuration(k) : nil)
         let name = g.flatMap { g in groups(k).first { $0.id == g }?.name }
