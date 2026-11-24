@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs the installed copy of auto-install.sh every hour (and at login). `auto-install.sh --setup` copies this to
+     ~/Library/LaunchAgents/io.github.lukaslundmark1.training-autoinstall.plist; see ../README.md. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.lukaslundmark1.training-autoinstall</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>/Users/lukaslundmark/Library/Application Support/TrainingAutoInstall/auto-install.sh</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>3600</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/lukaslundmark/Library/Application Support/TrainingAutoInstall/launchd.txt</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+</dict>
+</plist>

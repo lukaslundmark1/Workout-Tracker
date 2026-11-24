@@ -52,9 +52,22 @@ You already know these steps from the current app; this is the same, with a diff
 3. At the top of Xcode choose your iPhone and press **▶**.
 4. If the iPhone says *Untrusted Developer*: **Settings → General → VPN & Device Management** → your Apple ID → **Trust**, then ▶ again.
 
-"Training β" appears on your home screen. Like the current app it has to be re-run from Xcode every 7 days
-(free Apple ID), and it counts as the 2nd of the 3 apps a free Apple ID can have on a phone.
+"Training β" appears on your home screen. It counts as the 2nd of the 3 apps a free Apple ID can have on a phone.
 **Unlike the current app, every change to this one needs ▶ again** (it doesn't load the website).
+
+### It renews itself (since 2026-11-24)
+A free Apple ID only signs the app for 7 days. This Mac now renews it for you: every hour it checks, and when the copy
+on your iPhone has less than 3 days left it gets a new 7-day signature from Apple, builds the latest saved version and
+installs it over Wi-Fi. Your training stays. It needs the Mac awake (lid open or not sleeping) and the iPhone on the
+same Wi-Fi at some point in those 3 days. If it's about to run out, a Mac notification on the evening before says so.
+It also brings any new changes Claude has saved, so you don't need ▶ for those either (▶ still works as before).
+- What it did: `~/Library/Application Support/TrainingAutoInstall/log.txt`.
+- Turn it off: `launchctl bootout gui/$(id -u)/io.github.lukaslundmark1.training-autoinstall`.
+- How it works (for Claude): `dev/auto-install.sh` (the script; `--setup` installs it, `--force` renews now) and
+  `dev/auto-install.plist` (the hourly schedule). It runs from its own folder outside Documents with a copy of the repo
+  that `.git/hooks/post-commit` updates on every commit, because macOS doesn't let background jobs read Documents.
+  It moves the old profile aside before building, otherwise Xcode reuses it and the date doesn't move.
+  If the iPhone changes, update `DEVICE` in the script and run `--setup` again.
 
 ## For whoever works on this next
 
