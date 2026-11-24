@@ -99,6 +99,10 @@ swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame
   Finish is still a normal sheet. History and Add exercise from the exercise screen are still full sheets.
 
 ## Where things stand
+- **Auto-renew (2026-11-24):** an hourly launchd job on this Mac re-signs and installs the latest commit on Lukas's iPhone
+  over Wi-Fi when under 3 days of the free 7-day signature are left (README → "It renews itself"; `dev/auto-install.sh`).
+  So **every commit on `main` reaches his phone within ~4 days, without ▶**: don't commit half-finished work to main.
+  Log: `~/Library/Application Support/TrainingAutoInstall/log.txt`.
 - Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 72 unit tests pass. Lukas has the project
   open in Xcode with his Team set; he presses ▶ to put it on his iPhone (every native change needs ▶ again).
 - `main` is at `5af7f94` "native: review fixes, notes for the new look" (the look: `d8285d1`…; before that the cleanup after
