@@ -368,7 +368,8 @@ struct SetRows: View {
                     .modifier(LandIn(openedAt: openedAt, order: i + 1))
                     .id("row\(i)")
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.rows[i] = $0 }
-                    .overlay(alignment: .top) { if i > 0 { Divider().padding(.horizontal, 18) } }
+                    // behind the row, so a PR chip poking up over the line covers it (2026-11-24, Lukas)
+                    .background(alignment: .top) { if i > 0 { Divider().padding(.horizontal, 18) } }
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)), removal: .opacity))
             }
         }
