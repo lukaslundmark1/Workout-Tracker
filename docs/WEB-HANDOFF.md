@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-11-30 at the end of the session that made **v0.31** (step 1 below). Read `../CLAUDE.md` first (how Lukas works,
+Updated 2026-11-30 at the end of the session that made **v0.32** (step 2 below). Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
 the code wins). **Don't change anything in `ios-native/`.**
@@ -21,10 +21,10 @@ His rules for this work:
 - Replies: technical is fine, but high level and short: what changed, the approach, assumptions/trade-offs, what he needs to do.
 
 ## Where it stands
-- **Step 1 = v0.31** is committed and live.
-- **Step 2 = v0.32 ("Scoreboard that plays") is built and tested here** (DECISIONS → "Web app: the Scoreboard that plays
-  look (v0.32)"). At the end of that session it was **not committed or pushed** unless Lukas said so after trying it: check
-  `git status` / `git log` first, and if it's still uncommitted ask him whether he tried it and whether to commit and push.
+- **Step 1 = v0.31** and **step 2 = v0.32 ("Scoreboard that plays")** are committed and live (DECISIONS → "Web app: the
+  Scoreboard that plays look (v0.32)"). Lukas tried v0.32 on his iPhone and approved it on 2026-11-30.
+- **Next: step 3 (v0.33).** It's marked ⚠️: ask Lukas for his yes on the Move change before building anything.
+- Known bug, fixed in step 5 by design: a downward swipe on the number pad also drags the exercise page down (see step 5).
 - After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
 
 ## What's left, in the order Lukas agreed (one release each)
