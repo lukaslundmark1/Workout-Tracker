@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-11-30 at the end of the session that made **v0.32** (step 2 below). Read `../CLAUDE.md` first (how Lukas works,
+Updated 2026-12-01 by the session that built **v0.33** (step 3 below). Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
 the code wins). **Don't change anything in `ios-native/`.**
@@ -23,7 +23,9 @@ His rules for this work:
 ## Where it stands
 - **Step 1 = v0.31** and **step 2 = v0.32 ("Scoreboard that plays")** are committed and live (DECISIONS → "Web app: the
   Scoreboard that plays look (v0.32)"). Lukas tried v0.32 on his iPhone and approved it on 2026-11-30.
-- **Next: step 3 (v0.33).** It's marked ⚠️: ask Lukas for his yes on the Move change before building anything.
+- **Step 3 = v0.33 is committed and live** (Lukas approved it on 2026-12-01). What changed: DECISIONS → "Web app: days hold
+  workouts, Move, the pausable timer (v0.33)".
+- **Next: step 4 (v0.34).** It's marked ⚠️: ask Lukas about hiding the tab bar on sheet screens before building it.
 - Known bug, fixed in step 5 by design: a downward swipe on the number pad also drags the exercise page down (see step 5).
 - After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
 
@@ -48,13 +50,15 @@ Reduce Motion path, every gradient checked on white.
   PR values in the PR gradient. The title already matches β ("Workout complete" today, "Workout summary" on other days).
 - Today's day progress bar is replaced by a per-workout bar in step 3; in this step keep the day bar but give it the done gradient.
 
-### Step 3 · v0.33: days hold workouts, Move, the pausable timer ⚠️ needs Lukas's yes first
+### ✅ Step 3 · v0.33: days hold workouts, Move, the pausable timer (done, live 2026-12-01)
+Lukas chose "exactly like β" (2026-12-01): all five old buttons gone, per-workout Move, old moved days still read the same.
+Everything below is in v0.33; the Finish pop-up keeps the web's current look until step 4. Left out on purpose: nothing.
 β reference: `Model/Groups.swift`, `Model/Sessions.swift`, `Model/Plans.swift` (`planIndexOf`, `purgeStale`, `clearEmptyDay` in
 Groups.swift), `UI/Today/DayExerciseList.swift` (`WorkoutGroupView`, `LongPressDrag`), `UI/Today/MoveSheet.swift`,
 `UI/Today/CalendarSheet.swift` (`MonthGrid`, `CalendarDay`), `UI/Common/Sheets.swift` (`FinishSheet`), DECISIONS → "Finish per
 workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausable timer".
-- **⚠️ The decision:** this takes "Can't make it today / Move back a day / Undo move / Do X today / Do it today" off the web, as
-  Lukas did in β. Moving becomes per workout: a month calendar, only that workout moves, the rest of the plan stays. Ask him.
+- **The decision (made):** this takes "Can't make it today / Move back a day / Undo move / Do X today / Do it today" off the
+  web, as Lukas did in β. Moving is per workout: a month calendar, only that workout moves, the rest of the plan stays.
 - A day's exercises grouped by workout: a header per workout (fold arrow, open by default; folded shows "4 exercises · 3 of 12
   sets"), "Other exercises" for single ones ("Exercises" when it's the only group), a progress bar per workout under its header
   (replaces the day bar), reorder within a workout only, the same exercise allowed in two workouts with separate sets.
@@ -80,7 +84,8 @@ workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausab
   the tab bar visible. Ask Lukas about hiding the tab bar on those screens. Closest web version: keep the existing slide-up and
   pull-to-close, add the sheet colours, the grabber, a rounded top edge with the page behind showing at the top and shrinking
   slightly. (Apple's real sheet physics and stacking can't be copied exactly.)
-- **Finish / Duration pop-up** (β `FinishSheet`): short, only as tall as its content; "2 sets logged · 10 sets not ticked", the
+- **Finish / Duration pop-up** (β `FinishSheet`; v0.33 already made the web's sheet per workout, with β's numbers, so this
+  is the look only): short, only as tall as its content; "2 sets logged · 10 sets not ticked", the
   switch, then one row "Started 20:36 · [1 h 05 min]" like an iOS Settings row; tapping the value opens the hour/minute wheels in
   the same card (open at first when editing a finished workout's duration). Over the exercise screen it darkens the page.
 - **Calendar from the month name:** tapping "Nov – Dec" (with a blue ⌄ next to it) opens a sheet of months you scroll through
@@ -116,11 +121,20 @@ workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausab
 - **Liquid Glass and Apple's sheets:** closest is the web's blur tuned to β's look, and its own sheets (step 4).
 - **Native menus:** see Settings in step 5.
 
+## Small things noticed on the way (not done)
+- β's plan screen footnote (`ios-native/Training/UI/Workouts/PlanViews.swift`) still tells you to tap "Move back a day";
+  the web's now says Move. Fix in a β session.
+- Neither app's backup import keeps β's extras (`w`, `moved`, `away`, `sessions`, `v`): both sanitizers drop them, so the apps
+  agree, but a restored backup loses which workout a set was in and set videos. Change both together if Lukas wants it.
+
 ## How to work on it (what worked this session)
 - Test tools: see CLAUDE.md → Testing (a venv with Playwright + Pillow and acorn in the scratchpad; run dev scripts with the
   venv's python). Start servers in the same command as the tests; `lsof -ti :8765 | xargs kill` frees a port (one port per
   `lsof -i`, `:8765,:8767` doesn't work on macOS).
-- Before/after: serve `git show HEAD:<file>` copies on 8766 and run `dev/difftest.py 8766 8765` and `dev/fuzz-schedule.py 8766 8765 600`.
+- Before/after: serve `git show HEAD:<file>` copies on 8766 (`git archive <commit> | tar -x -C <dir>` is quickest) and run
+  `dev/difftest.py 8766 8765` (both v0.33+) and `dev/fuzz-schedule.py 8766 8765 600`.
+- `dev/test-shared.py` fixes the page clock to 2026-11-11 (Playwright `clock.set_fixed_time`), so β's date-based tests port
+  as they are. Model code the tests call must live outside screen code (that's why the tick became `toggleSet`).
 - Screenshots: `dev/screenshots.py <tag> light,dark` writes to `shots/` in the current folder; run it from the scratchpad.
   A contact sheet (several screenshots side by side, scaled to 900 px high, with Pillow) makes comparing quick.
   For moments (pad, tick, PR, summary) write a short Playwright script that reuses `SEED` from screenshots.py

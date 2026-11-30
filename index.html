@@ -779,6 +779,46 @@
     .burst { display: none; }
   }
 
+  /* v0.33: days hold workouts (β's WorkoutGroupView), Move, the pausable timer */
+  .wgroups { display: flex; flex-direction: column; gap: 18px; }
+  .wg-head { display: flex; align-items: center; gap: 8px; padding: 0 4px; margin-bottom: 8px; }
+  .wg-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; min-height: 44px; }
+  .wg-chev { width: 18px; flex: none; display: flex; justify-content: center; color: var(--label2); transition: transform var(--dur-soft) var(--ease-soft); }
+  .folded .wg-chev { transform: rotate(-90deg); }
+  .wg-titles { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .wg-name { font-size: 20px; font-weight: 700; letter-spacing: -.015em; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wg-line { font-size: 14px; color: var(--label2); font-variant-numeric: tabular-nums; }
+  .wg-line.fin { color: var(--green); }
+  .wgroup .wg-line.shut, .wgroup.folded .wg-line.open { display: none; }
+  .wgroup.folded .wg-line.shut { display: block; }
+  .wgroup.toggled .wg-line { animation: softIn var(--dur-soft) var(--ease-soft); }
+  .capsule.wg-move { height: 32px; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--tint); gap: 5px; animation: pop var(--dur-soft) var(--ease-soft); }
+  .capsule.wg-move:active, .capsule.wg-sum:active { transform: scale(.92); }
+  .dprog.wbar { margin: 0 4px 12px; }
+  /* Folding: the card closes in place (rows 1fr → 0fr); the padding keeps the card's shadow from being cut off */
+  .wg-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-soft) var(--ease-soft), opacity .3s ease; }
+  .folded .wg-body { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+  .wg-in { min-height: 0; overflow: hidden; margin: 0 -12px -16px; padding: 0 12px 16px; }
+  .wg-in > .group { margin-bottom: 0; }
+  .capsule.wg-sum { height: 36px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--tint); margin-top: 12px; }
+  .primary.wg-finish { margin-top: 12px; }
+  .drag-row .cell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* The timer: running (red dot), paused (orange ⏸, the time frozen and grey), finished (green) */
+  .tmark { display: inline-flex; align-items: center; justify-content: center; width: 11px; }
+  .tpause { display: flex; color: var(--orange); }
+  .timer.paused #timerText { color: var(--label2); }
+  .timer.pop .tmark > * { animation: pop .35s var(--bounce); }
+  /* Move sheet: months to scroll through */
+  .sheet.tall { height: calc(100% - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .mv-hint { position: sticky; top: 68px; z-index: 1; background: inherit; margin: -6px -14px 10px; padding: 0 22px 10px; }
+  .mgrids { display: flex; flex-direction: column; gap: 22px; padding-bottom: 12px; }
+  .mg-title { font-size: 20px; font-weight: 700; letter-spacing: -.015em; margin: 0 4px 8px; }
+  .sheet .cal-card { background: var(--sheet-card); }
+  .mg-days button { padding: 3px 0 5px; }
+  .mg-days button:active:not(:disabled) .num { background: var(--fill); }
+  .cal.mg-days .sel.here .num { background: var(--tint); color: #fff; border-radius: 12px; font-weight: 700; }
+  .mg-days .here .dot.on { background: #fff; } .mg-days .here .dot.plan { box-shadow: inset 0 0 0 1.5px #fff; }
+  @media (prefers-reduced-motion: reduce) { .wg-body, .wg-chev { transition: none; } .wgroup.toggled .wg-line, .capsule.wg-move { animation: none; } }
 </style>
 </head>
 <body>
@@ -786,6 +826,6 @@
 <nav id="dock" class="glass" aria-label="Navigation"></nav>
 <div id="sheet" hidden></div>
 
-<script src="app.js?v=d5d149825b"></script>
+<script src="app.js?v=ca48cd611d"></script>
 </body>
 </html>

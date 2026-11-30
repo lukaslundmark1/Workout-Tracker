@@ -13,7 +13,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 
 - Repo: `lukaslundmark1/Workout-Tracker`, branch `main`, every file at the root. Pushing to `main` deploys it.
 - Live site (GitHub Pages): https://lukaslundmark1.github.io/Workout-Tracker/
-- Current version: **v0.31** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
+- Current version: **v0.33** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
 
 ## How Lukas works (important)
@@ -35,17 +35,17 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
   5. state, `render()`, `bgRender()`, `go()`, `ghost()` (screen transitions)
   6. the polish layer (glass top bar, count-up numbers)
   7. tab bar
-  8. Today tab
+  8. Today tab (days hold workouts: `normalized`, `groups`, `gSets`, `moveGroup`)
   9. exercise log page
   10. number pad (state `np`)
   11. PRs, toasts, rest stopwatch
   12. workout summary
   13. `swipePager`
-  14. timer and Finish
+  14. per-workout timers (`sessions`, `setSession(k, g, s)`, pause) and Finish
   15. picker and calendar
   16. progress, history and chart
   17. Exercises tab
-  18. plans and scheduling (`planSchedule`, `moveBack`)
+  18. plans and scheduling (`planSchedule`), the Move sheet
   19. Workouts tab
   20. cloud sync (`COLS`, `syncOps`, `pushChanges`)
   21. settings

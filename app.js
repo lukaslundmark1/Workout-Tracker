@@ -96,7 +96,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmtW = w => String(Math.round(w * 100) / 100);
 const exById = id => data.exercises.find(e => e.id === id);
 const woById = id => data.workouts.find(w => w.id === id);
-const dayOf = k => data.days[k] || virtualDay(k) || { items: [], workouts: [] };
+// A day as shown: its stored copy, or what the plan has for it, or nothing; every exercise in a group (see normalized)
+const dayOf = k => normalized(data.days[k] || virtualDay(k) || { items: [], workouts: [] });
 /* Index of logged sets: by exercise, by day and by exercise+day, so screens don't scan every set ever logged.
    Works for any list of sets (yours, or a friend's cached copy). Sets inside are the real objects, sorted by slot.
    Sets are only ever added with push, removed by making a new list, or have their weight/reps edited in place
@@ -138,7 +139,6 @@ function ix(src = data.sets) {
 }
 const NONE = Object.freeze([]);
 const setsOf = (exId, k, src) => ix(src).byExDate.get(exId + '|' + k) || NONE;   // sorted by slot; don't modify
-const setsFor = (exId, k) => setsOf(exId, k).slice();
 const setsOn = (k, src) => ix(src).byDate.get(k) || NONE;
 const hasSets = (k, src) => ix(src).byDate.has(k);
 const exSets = (exId, src) => ix(src).byEx.get(exId) || NONE;        // oldest day first
@@ -182,6 +182,9 @@ const svg = (p, s = 22, sw = 1.8) => `<svg width="${s}" height="${s}" viewBox="0
 const ICON_BACK = svg('<path d="M15 5l-7 7 7 7"/>', 22, 2.4);
 const ICON_CHEV = svg('<path d="M9 6l6 6-6 6"/>', 14, 2.6);
 const ICON_CAL = svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>');
+const ICON_CAL_S = svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>', 16, 2.2);
+const ICON_FOLD = svg('<path d="M6 9l6 6 6-6"/>', 14, 3);
+const ICON_PAUSE = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1" fill="currentColor"/><rect x="7" y="1.5" width="3" height="9" rx="1" fill="currentColor"/></svg>';
 const ICON_SEARCH = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', 17, 2.2);
 const ICON_CHECK = svg('<path d="M6 12.5l4 4 8-9"/>', 18, 3);
 // Today's tab: a page showing today's date, like the iPhone Calendar app icon (so it doesn't look like the calendar button)
@@ -214,6 +217,9 @@ const state = {
   selected: todayKey(),
   weekStart: startOfWeek(new Date()),
   logExId: null,
+  logG: null,          // the workout of the exercise on screen (an exercise can be in two workouts on a day)
+  collapsed: new Set(), // 'day|group' folded on Today (open by default; this visit only, like β)
+  keptVideos: {},     // β's videos on a set you unticked, put back when you tick it again: { 'exId|date|group|slot': [...] }
   calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   pending: null,
   pickerMode: null,
@@ -223,7 +229,7 @@ const state = {
   stat: 'e1rm',
   draft: null,        // workout being edited
   sheet: null,        // open bottom sheet
-  drafts: {},         // unsaved values typed into set rows: { 'exId|date': { slot: {w, r} } }
+  drafts: {},         // unsaved values typed into set rows: { 'exId|date|group': { slot: {w, r} } }
 };
 const app = $('app');
 const TAB_ROOT = { today: 'day', workouts: 'wList', exercises: 'eList', friends: 'friends', settings: 'settings' };
@@ -379,7 +385,7 @@ function polish() {
     weekPos = { key, ...r };
   }
   // Opening a screen: headline numbers count up
-  const key = `${state.tab}:${state.views[state.tab]}:${state.logExId || ''}:${state.detailExId || ''}:${state.stat || ''}:${state.sumDate || ''}`;
+  const key = `${state.tab}:${state.views[state.tab]}:${state.logExId || ''}|${state.logG || ''}:${state.detailExId || ''}:${state.stat || ''}:${state.sumDate || ''}|${state.sumG == null ? '' : state.sumG}`;
   if (key !== lastViewKey && !reduceMotion()) {
     app.querySelectorAll('.stat-n').forEach(countUp);
     app.querySelectorAll('.headline').forEach(h => { if (h.firstChild && h.firstChild.nodeType === 3) countUp(h.firstChild); });
@@ -605,25 +611,27 @@ const cell = ({ attrs = '', main, sub = '', detail = '', chev = true, cls = '' }
 const searchHTML = (id, ph) => `<label class="search">${ICON_SEARCH}<input id="${id}" placeholder="${ph}" autocomplete="off" type="search"></label>`;
 
 /* ================= Drag to reorder ================= */
-// Press and drag a row's grip handle; the other rows slide out of the way.
-function makeSortable(list, onMove) {
-  list.querySelectorAll('.drag-row .grip').forEach(grip => {
-    grip.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      const rows = [...list.querySelectorAll(':scope > .drag-row')];
-      const row = grip.closest('.drag-row');
-      const from = rows.indexOf(row);
-      const rects = rows.map(r => r.getBoundingClientRect());
-      const h = rects[from].height;
-      const y0 = e.clientY;
-      let to = from;
-      grip.setPointerCapture(e.pointerId);
-      haptic('impact');
-      list.classList.add('sorting');
-      row.classList.add('dragging');
-      const move = ev => {
-        const dy = Math.max(rects[0].top - rects[from].top - h * .6, Math.min(rects[rows.length - 1].top - rects[from].top + h * .6, ev.clientY - y0));
-        row.style.transform = `translateY(${dy}px)`;
+// Press and drag a row's grip handle (≡) and it moves straight away; with { longPress: true } pressing and holding the row
+// itself for 0.3 s picks it up too, like β (a finger that moves first scrolls the page; a quick tap still opens the row).
+// The other rows slide out of the way.
+let dragLive = false, sortEndedAt = -Infinity;   // a row is being dragged (day swipes hold still) / when the last drag ended
+document.addEventListener('click', e => { if (performance.now() - sortEndedAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
+function makeSortable(list, onMove, opts = {}) {
+  const begin = (row, y0) => {
+    const rows = [...list.querySelectorAll(':scope > .drag-row')];
+    const from = rows.indexOf(row);
+    const rects = rows.map(r => r.getBoundingClientRect());
+    const h = rects[from].height;
+    let to = from;
+    haptic('impact');
+    dragLive = true;
+    list.classList.add('sorting');
+    row.classList.add('dragging');
+    row.style.transform = 'scale(1.03)';
+    return {
+      move(y) {
+        const dy = Math.max(rects[0].top - rects[from].top - h * .6, Math.min(rects[rows.length - 1].top - rects[from].top + h * .6, y - y0));
+        row.style.transform = `translateY(${dy}px) scale(1.03)`;
         const center = rects[from].top + h / 2 + dy, was = to;
         to = from;
         rows.forEach((r, j) => {
@@ -637,18 +645,70 @@ function makeSortable(list, onMove) {
           const shift = (from < to && j > from && j <= to) ? -h : (to < from && j >= to && j < from) ? h : 0;
           r.style.transform = shift ? `translateY(${shift}px)` : '';
         });
-      };
+      },
+      up() {
+        dragLive = false; sortEndedAt = performance.now();
+        list.classList.remove('sorting');
+        if (to !== from) { haptic('impact'); onMove(from, to); }
+        else { row.classList.remove('dragging'); rows.forEach(r => { r.style.transform = ''; }); }
+      },
+    };
+  };
+  list.querySelectorAll('.drag-row .grip').forEach(grip => {
+    grip.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const d = begin(grip.closest('.drag-row'), e.clientY);
+      grip.setPointerCapture(e.pointerId);
+      const move = ev => d.move(ev.clientY);
       const up = () => {
         grip.removeEventListener('pointermove', move);
         grip.removeEventListener('pointerup', up);
         grip.removeEventListener('pointercancel', up);
-        list.classList.remove('sorting');
-        if (to !== from) onMove(from, to);
-        else { row.classList.remove('dragging'); rows.forEach(r => { r.style.transform = ''; }); }
+        d.up();
       };
       grip.addEventListener('pointermove', move);
       grip.addEventListener('pointerup', up);
       grip.addEventListener('pointercancel', up);
+    });
+  });
+  if (!opts.longPress) return;
+  list.querySelectorAll(':scope > .drag-row > .cell').forEach(cell => {
+    const row = cell.closest('.drag-row');
+    let timer = 0, d = null, sx = 0, sy = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    // Touch: the move handler (which can stop the page scrolling) is only attached while a finger is down on the row
+    const tmove = e => {
+      const t = e.touches[0];
+      if (d) { e.preventDefault(); d.move(t.clientY); return; }
+      if (timer && (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8)) cancel();
+    };
+    const tend = () => {
+      cell.removeEventListener('touchmove', tmove, { passive: false });
+      cell.removeEventListener('touchend', tend); cell.removeEventListener('touchcancel', tend);
+      cancel(); if (d) { d.up(); d = null; }
+    };
+    cell.addEventListener('touchstart', e => {
+      cancel();
+      if (e.touches.length > 1) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      cell.addEventListener('touchmove', tmove, { passive: false });
+      cell.addEventListener('touchend', tend); cell.addEventListener('touchcancel', tend);
+      timer = setTimeout(() => { timer = 0; d = begin(row, sy); }, 300);
+    }, { passive: true });
+    // Mouse: the same with pointer events
+    cell.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      sx = e.clientX; sy = e.clientY;
+      const pmove = ev => {
+        if (d) { d.move(ev.clientY); return; }
+        if (timer && (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8)) cancel();
+      };
+      const pup = () => {
+        document.removeEventListener('pointermove', pmove); document.removeEventListener('pointerup', pup);
+        cancel(); if (d) { d.up(); d = null; }
+      };
+      document.addEventListener('pointermove', pmove); document.addEventListener('pointerup', pup);
+      timer = setTimeout(() => { timer = 0; d = begin(row, sy); }, 300);
     });
   });
 }
@@ -666,44 +726,197 @@ function weekLabel(ws, short) {
   return `${monthName(ws).slice(0, 3)} – ${monthName(we).slice(0, 3)}${yr(we.getFullYear())}`;
 }
 
-// A day whose exercises were all removed starts over: no workout name, no timer/finished state.
-// If YOU emptied a planned day (trash), it becomes a moved rest day so the plan moves along, like "Move back a day"
-// with "Just this workout". Otherwise (e.g. an exercise was deleted) the stored copy goes and the plan shows the day again.
+/* ================= TODAY: days hold workouts (v0.33, ported line by line from Training β's Model/Groups.swift) =================
+   A day's exercises are grouped by the workout they belong to; each group can be folded and moved to another day on its own.
+   Exercises added by themselves go in "Other exercises" (group ""). The same exercise can be in two workouts on one day,
+   each with its own sets. Stored in the shared format with small extras: `w` on a day's items and on sets (the group: a
+   workout id, or "" for Other exercises), `moved` on a day's workout and `away` on a day (moving plan workouts, below).
+   Older days have no `w`: `normalized` works the groups out (one workout → all its exercises; several → the workout whose
+   exercises match; otherwise Other exercises). History, charts and PRs still count a day's sets per exercise.
+   Moving a plan workout moves only that workout; every other planned day stays on its date:
+    • its own day keeps the plan's place, marked done (`pinned`), without the workout (`away` = where it went);
+    • the day it goes to gets it as `moved`, which doesn't count as doing the plan early; a planned day it lands on is
+      pinned so it stays put. */
+const OTHER = '';
+// A day with every exercise in a group (`w` filled in) and the exercises in group order (workouts, then Other).
+// Returns the same object when it already is (no copy); otherwise a copy, so reading a day never changes what's stored.
+function normalized(d) {
+  const refs = (d.workouts || []).map(w => w.id), items = d.items || [];
+  let ok = true, last = -1;
+  for (const it of items) {
+    const g = it.w;
+    if (typeof g !== 'string' || (g !== OTHER && !refs.includes(g))) { ok = false; break; }
+    const r = g === OTHER ? refs.length : refs.indexOf(g);
+    if (r < last) { ok = false; break; }
+    last = r;
+  }
+  if (ok && d.items && d.workouts) return d;
+  const taken = new Set();
+  const out = items.map(it => {
+    let g = typeof it.w === 'string' ? it.w : null;
+    if (g !== null && g !== OTHER && !refs.includes(g)) g = OTHER;   // its workout is no longer on the day
+    if (g === null) {
+      if (refs.length === 1) g = refs[0];
+      else {
+        g = refs.find(id => { const w = woById(id); return !taken.has(it.exId + '|' + id) && !!w && w.items.some(x => x.exId === it.exId); });
+        if (g === undefined) g = OTHER;
+      }
+    }
+    taken.add(it.exId + '|' + g);
+    return it.w === g ? it : { ...it, w: g };
+  });
+  const order = [...refs, OTHER], rank = it => { const i = order.indexOf(it.w); return i < 0 ? order.length : i; };
+  const sorted = out.map((it, i) => [it, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  return { ...d, items: sorted, workouts: d.workouts || [] };
+}
+// The day's groups as shown (workouts in order, then Other exercises), only those with exercises: { id, name, rows, moved }
+function groups(k) {
+  const d = dayOf(k);
+  let out = d.workouts.map(w => ({ id: w.id, name: w.name, rows: [], moved: w.moved === true }));
+  out.push({ id: OTHER, name: 'Other exercises', rows: [], moved: false });
+  d.items.forEach((it, i) => { const g = out.find(x => x.id === (it.w != null ? it.w : OTHER)); if (g) g.rows.push(i); });
+  out = out.filter(g => g.rows.length);
+  if (out.length === 1 && out[0].id === OTHER) out[0].name = 'Exercises';
+  return out;
+}
+// Which group a logged set belongs to: the one it was logged in, or (older sets) the first with that exercise.
+function groupOf(s, d) {
+  if (typeof s.w === 'string' && d.items.some(i => i.exId === s.exId && i.w === s.w)) return s.w;
+  const f = d.items.find(i => i.exId === s.exId);
+  return f ? f.w : null;
+}
+// The exercise screen's page for an exercise on a day (the workout it was logged in first; null = not on that day)
+function logStart(exId, k) {
+  const items = dayOf(k).items;
+  const i = items.findIndex(it => it.exId === exId && gSets(exId, k, it.w).length > 0);
+  if (i >= 0) return i;
+  const j = items.findIndex(it => it.exId === exId);
+  return j >= 0 ? j : null;
+}
+// An exercise's sets on a day, in one group (setsOf gives the whole day's)
+function gSets(exId, k, g) {
+  const all = setsOf(exId, k);
+  if (!all.length) return all;
+  const d = dayOf(k);
+  return all.filter(s => groupOf(s, d) === g);
+}
+// All sets logged in a group on a day
+function groupSets(k, g) { const d = dayOf(k); return setsOn(k).filter(s => groupOf(s, d) === g); }
+
+// A single exercise goes in Other exercises
+function addExercise(exId, k) {
+  const d = ensureDay(k);
+  if (d.items.some(i => i.exId === exId && i.w === OTHER)) return;
+  d.items.push({ exId, sets: data.settings.defaultSets, w: OTHER });
+  data.days[k] = normalized(d);
+  haptic('impact');
+}
+// A workout becomes its own group (once per day)
+function addWorkout(wId, k) {
+  const w = woById(wId); if (!w) return;
+  const d = ensureDay(k);
+  if (d.workouts.some(x => x.id === w.id)) return;
+  d.workouts.push({ id: w.id, name: w.name });
+  for (const it of w.items) if (exById(it.exId) && !d.items.some(i => i.exId === it.exId && i.w === w.id)) d.items.push({ exId: it.exId, sets: it.sets, w: w.id });
+  data.days[k] = normalized(d);
+  haptic('impact');
+}
+function removeExercise(exId, g, k) {
+  // Already gone (a quick second tap on a row that's still fading out): do nothing.
+  if (!dayOf(k).items.some(i => i.exId === exId && i.w === g)) return;
+  const day = ensureDay(k);
+  haptic('impact');
+  if (np && np.exId === exId && np.g === g && state.selected === k) padClose();
+  const gone = new Set(gSets(exId, k, g).map(s => s.id));
+  day.items = day.items.filter(i => !(i.exId === exId && i.w === g));
+  if (!day.items.some(i => i.w === g)) {
+    if (g !== OTHER) day.workouts = day.workouts.filter(w => w.id !== g);
+    if (day.sessions && day.sessions[g]) { const ss = { ...day.sessions }; delete ss[g]; putSessions(day, ss); clearPause(k, g); }
+  }
+  if (gone.size) data.sets = data.sets.filter(s => !gone.has(s.id));
+  delete state.drafts[exId + '|' + k + '|' + g];
+  if (rest && rest.date === k && rest.exId === exId && !setsOf(exId, k).length) stopRest();
+  if (!data.days[k].items.length) clearEmptyDay(k, true);
+}
+// Put a group's exercises in this order (after dragging one)
+function reorderExercises(k, g, ids) {
+  const d = ensureDay(k);
+  const mine = d.items.filter(i => i.w === g);
+  const sorted = [...ids.map(id => mine.find(i => i.exId === id)).filter(Boolean), ...mine.filter(i => !ids.includes(i.exId))];
+  if (sorted.map(i => i.exId).join('\n') === mine.map(i => i.exId).join('\n')) return;
+  let n = 0;
+  d.items = d.items.map(i => (i.w === g ? sorted[n++] : i));
+}
+// A day whose exercises were all removed starts over: no workout names, no timer/finished state.
+// If YOU emptied a planned day, the plan's place that day is used up (it's skipped, nothing else moves).
+// Otherwise (e.g. an exercise was deleted) the stored copy goes and the plan shows the day again.
 function clearEmptyDay(k, byUser) {
   const d = data.days[k]; if (!d) return;
   d.workouts = [];
-  if (!hasSets(k)) setSession(d, null);
+  if (!hasSets(k)) { delete d.session; delete d.sessions; }
   if (d.session) return;
-  if (byUser && d.plan && !d.pinned && k >= todayKey() && activePlan()) data.days[k] = { items: [], workouts: [], rest: true, absorb: 'next' };
+  if (byUser && d.plan && k >= todayKey() && activePlan()) data.days[k] = { items: [], workouts: [], plan: d.plan, pinned: true, away: d.away != null ? d.away : '' };
   else delete data.days[k];
 }
 
-// "Do it today" from another day:
-//  • the next workout of your plan, while today is a rest day → it's brought to today (nothing is skipped)
-//  • a one-off workout you put on a day yourself → moved to today (copied if it's in the past)
-const todayIsFree = () => { const tk = todayKey(); return !hasSets(tk) && !(dayOf(tk).session) && !dayOf(tk).items.length; };
-function canDoToday(k) {
-  const tk = todayKey(), d = dayOf(k);
-  if (k === tk || !d.items.length || hasSets(k) || d.session) return false;
-  const pd = planDayFor(k);
-  if (pd && pd.workout && !(data.days[k] && !data.days[k].plan)) { const nx = upNext(); return k > tk && todayIsFree() && nx && nx.k === k; }
-  return true;
+// A group can move while nothing in it is logged
+const canMove = (k, g) => !groupSets(k, g).length && dayOf(k).items.some(i => i.w === g);
+function moveGroup(g, a, b) {
+  if (a === b || !canMove(a, g)) return;
+  const ap = activePlan(), plan = ap ? planById(ap.planId) : null;
+  const isPlanDay = d => !!(d.plan && plan && d.plan.id === plan.id && d.plan.index >= 0 && d.plan.index < plan.days.length && plan.days[d.plan.index].workoutId === g);
+  const src = ensureDay(a);
+  // (read before anything changes, like β, which changes a copy of the data and puts it back at the end)
+  const ssA = src.sessions || (src.session ? sessions(a) : null);
+  const base = data.days[b] || virtualDay(b) || { items: [], workouts: [] };
+  const items = src.items.filter(i => i.w === g);
+  const ref = src.workouts.find(w => w.id === g);
+  const name = ref ? ref.name : g === OTHER ? 'Exercises' : 'Workout';
+
+  // Take it off its day
+  src.items = src.items.filter(i => i.w !== g);
+  src.workouts = src.workouts.filter(w => w.id !== g);
+  if (ssA) { const ss = { ...ssA }; delete ss[g]; putSessions(src, ss); clearPause(a, g); }   // a timer started but nothing logged: it goes
+  if (isPlanDay(src) && !(ref && ref.moved === true)) { src.pinned = true; src.away = b; }    // the plan's place stays here
+  if (!src.items.length && !hasSets(a)) { delete src.session; delete src.sessions; }
+  if (!src.items.length && !src.plan && !src.session) delete data.days[a];
+
+  // Put it on the new day, next to what's there
+  const dst = normalized({ ...base, items: (base.items || []).slice(), workouts: (base.workouts || []).slice() });
+  delete dst.rest;
+  if (dst.plan) dst.pinned = true;                       // a planned day it lands on stays as it is
+  if (ref && !dst.workouts.some(w => w.id === g)) {
+    const r = { ...ref };
+    if (!isPlanDay(dst) && (r.moved === true || !!(plan && plan.days.some(x => x.workoutId === g)))) r.moved = true; else delete r.moved;
+    dst.workouts.push(r);
+    if (isPlanDay(dst)) delete dst.away;                  // back on its own day
+  }
+  for (const it of items) if (!dst.items.some(i => i.exId === it.exId && i.w === g)) dst.items.push(it);
+  data.days[b] = normalized(dst);
+
+  if (rest && rest.date === a && !(data.days[a] && data.days[a].items.some(i => i.exId === rest.exId))) stopRest();
+  if (np && state.selected === a) padClose();
+  haptic('success');
+  const tk = todayKey(), when = b === tk ? 'today' : b === dk(addDays(parse(tk), 1)) ? 'tomorrow' : fmtShort(b);
+  toast(`<span class="tic" style="background:var(--tint-soft);color:var(--tint)">${ICON_CAL_S}</span><span>${esc(name)} moved to ${when}</span>`);
 }
-function doToday(k) {
-  const pd = planDayFor(k);
-  if (pd && pd.workout && !(data.days[k] && !data.days[k].plan)) return pinToday();
-  const tk = todayKey(), src = dayOf(k);
-  const name = src.workouts.length ? src.workouts.map(w => w.name).join(' + ') : 'Workout';
-  const d = ensureDay(tk);
-  src.items.forEach(it => { if (!d.items.some(i => i.exId === it.exId)) d.items.push({ exId: it.exId, sets: it.sets }); });
-  src.workouts.forEach(w => { if (!d.workouts.some(x => x.id === w.id)) d.workouts.push({ id: w.id, name: w.name }); });
-  delete d.rest;
-  if (k > tk) delete data.days[k];          // moved, not copied
-  if (isFinished(tk)) setSession(d, { start: d.session.start });  // today was already finished: carry on
-  state.selected = tk; state.weekStart = startOfWeek(new Date());
-  save(); haptic('impact');
-  go('day');
-  toast(`<span class="tic" style="background:var(--tint-soft);color:var(--tint)">${svg('<path d="M4 12h13M13 7l5 5-5 5"/>', 18, 2.2)}</span><span>${esc(name)} is on today</span>`);
+
+// The line under the date (DECISIONS → Day labels), β's dayLabel. Plain text: escape it where it's shown.
+function dayLabel(k) {
+  const day = dayOf(k), pd = planDayFor(k), st = data.days[k], tk = todayKey();
+  let s;
+  if (day.items.length && day.workouts.length) s = day.workouts.map(w => w.name).join(' + ');
+  else if (day.items.length) s = 'Custom workout';
+  else if (st && st.away != null && pd && pd.workout) s = st.away === '' ? 'Rest day' : `${pd.workout.name} moved to ${fmtShort(st.away)}`;
+  else if (pd && pd.extra) s = 'Rest day (moved)';
+  else if (pd && pd.workout) s = `${pd.workout.name} (no exercises yet)`;
+  else if (pd) s = 'Rest day';
+  else if (k < tk) s = 'Nothing logged';
+  else s = 'No workout planned';
+  if (day.items.length && k < tk && !hasSets(k) && !day.session) s += ' · not trained';
+  if (pd) s += ` · ${pd.plan.name}` + (pd.index >= 0 ? `, day ${pd.index + 1} of ${pd.plan.days.length}` : '');
+  if (isRunning(k)) s += ' · In progress'; else if (isFinished(k)) s += ` · Finished in ${fmtMins(dayDuration(k))}`;
+  return s;
 }
 
 function renderDay() {
@@ -718,51 +931,66 @@ function renderDay() {
     return `<button class="${cls}" data-k="${k}"><span class="wd">${wd()[i]}</span><span class="num">${parse(k).getDate()}</span><span class="dot ${dotCls(k, logged)}"></span></button>`;
   }).join('')}</div>`;
 
-  // Everything below the week strip, for any day (also drawn for the neighbouring days while you swipe)
-  const dayBodyHTML = k => {
-    const day = dayOf(k);
-    const pd = planDayFor(k);
-    const st = data.days[k];
-    const untouched = !logged.has(k) && !day.session;
-    const canRest = pd && pd.workout && k >= tk && untouched && !(st && !st.plan && st.items.length) && !(st && st.pinned);
-    const canUnrest = k >= tk && st && st.rest && !st.items.length && !logged.has(k);
-    // (not on days Training β moved a workout from or to: undoing there would lose or double the workout)
-    const canUnpin = k >= tk && st && st.pinned && untouched && st.away == null && !(st.workouts || []).some(w => w.moved);
-    const nx = k === tk && todayIsFree() && pd && !pd.workout && !pd.extra ? upNext() : null;   // rest day today: offer the next workout
-    const rows = day.items.map(it => {
+  // Everything below the week strip, for any day (also drawn for the neighbouring days while you swipe).
+  // One section per workout (β's WorkoutGroupView): a header (arrow to fold it, the name, Move), its progress bar, its
+  // exercises, then its own Finish or Workout summary.
+  const groupHTML = (k, gr) => {
+    const day = dayOf(k), g = gr.id, key = k + '|' + g, folded = state.collapsed.has(key);
+    const s = sessionOf(k, g), finished = !!(s && s.end != null), running = !!(s && s.end == null);
+    const logged = groupSets(k, g).length > 0;
+    const items = gr.rows.map(i => day.items[i]).filter(Boolean);
+    let done = 0, total = 0;
+    items.forEach(it => { const n = gSets(it.exId, k, g).length; done += n; total += Math.max(it.sets || 0, n); });
+    // Under the name: finished time, or "In progress", or (folded) "4 exercises · 3 of 12 sets"
+    const shut = plural(items.length, 'exercise') + (done > 0 ? ` · ${done} of ${total} sets` : '');
+    const lineOpen = finished ? `Finished in ${fmtMins(s.end - s.start)}` : running ? 'In progress' : '';
+    const lineShut = finished ? lineOpen : shut;
+    const rows = items.map(it => {
       const ex = exById(it.exId); if (!ex) return '';
-      const s = setsFor(it.exId, k);
-      const total = Math.max(it.sets || 0, s.length);
-      const sub = s.length ? numText(setsCompact(s) + (s.length < total ? ` · ${total - s.length} to go` : ''), s.length >= total ? 'g-done' : '') : plural(total, 'set');
-      const confirm = k === state.selected && state.pending === 'trash:' + it.exId;
-      const hasPR = s.length > 0 && Object.keys(setPRs(it.exId, k, s)).length > 0;
-      return `<div class="cell-wrap drag-row" data-row="${it.exId}">
+      const ss = gSets(it.exId, k, g);
+      const tot = Math.max(it.sets || 0, ss.length);
+      const sub = ss.length ? numText(setsCompact(ss) + (ss.length < tot ? ` · ${tot - ss.length} to go` : ''), ss.length >= tot ? 'g-done' : '') : plural(tot, 'set');
+      const confirm = k === state.selected && state.pending === 'trash:' + it.exId + '|' + g;
+      const hasPR = ss.length > 0 && Object.keys(setPRs(it.exId, k, ss)).length > 0;
+      return `<div class="cell-wrap drag-row" data-row="${esc(it.exId)}">
         <button class="grip" aria-label="Drag to reorder ${esc(ex.name)}">${ICON_GRIP}</button>
-        <button class="cell" data-ex="${it.exId}" style="padding-left:0">${ringHTML(s.length, total)}<span class="main"><div>${esc(ex.name)}</div><div class="sub">${sub}${hasPR ? `<span class="pr-sticker" aria-label="Personal record">${ICON_FLAME}PR</span>` : ''}</div></span></button>
-        <button class="trash ${confirm ? 'confirm' : ''}" data-trash="${it.exId}" aria-label="Remove ${esc(ex.name)}">${confirm ? 'Delete' : ICON_TRASH}</button>
+        <button class="cell" data-ex="${esc(it.exId)}" data-g="${esc(g)}" style="padding-left:0">${ringHTML(ss.length, tot)}<span class="main"><div>${esc(ex.name)}</div><div class="sub">${sub}${hasPR ? `<span class="pr-sticker" aria-label="Personal record">${ICON_FLAME}PR</span>` : ''}</div></span></button>
+        <button class="trash ${confirm ? 'confirm' : ''}" data-trash="${esc(it.exId)}" data-g="${esc(g)}" aria-label="Remove ${esc(ex.name)}">${confirm ? 'Delete' : ICON_TRASH}</button>
       </div>`;
     }).join('');
+    const bar = (logged || s) && total > 0 ? (() => {
+      const f = finished ? 1 : Math.min(done, total) / total;
+      return `<div class="dprog wbar ${f >= 1 ? 'full' : ''}" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${f > 0 ? `max(6px, ${Math.round(100 * f)}%)` : '0%'}"></i></div>`;
+    })() : '';
+    const end = finished && logged
+      ? `<button class="capsule glass wg-sum" data-sum="${esc(g)}">${svg('<path d="M5 19V11M12 19V5M19 19v-6"/>', 16, 2.4)} Workout summary</button>`
+      : !finished && (k === todayKey() || running)
+        ? `<button class="primary go-finish wg-finish" data-finish="${esc(g)}">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;${g === OTHER ? 'Finish workout' : `Finish ${esc(gr.name)}`}</button>` : '';
+    return `<section class="wgroup ${folded ? 'folded' : ''}" data-wg="${esc(g)}">
+      <div class="wg-head">
+        <button class="wg-fold" data-fold="${esc(g)}" aria-expanded="${!folded}" aria-label="${esc(gr.name)}, ${folded ? 'folded' : 'open'}">
+          <span class="wg-chev">${ICON_FOLD}</span>
+          <span class="wg-titles"><span class="wg-name">${esc(gr.name)}</span>
+            ${lineOpen ? `<span class="wg-line open ${finished ? 'fin' : ''}">${lineOpen}</span>` : ''}<span class="wg-line shut ${finished ? 'fin' : ''}">${lineShut}</span></span>
+        </button>
+        ${canMove(k, g) ? `<button class="capsule glass wg-move" data-move="${esc(g)}" aria-label="Move ${esc(gr.name)} to another day">${ICON_CAL_S} Move</button>` : ''}
+      </div>
+      ${bar}
+      <div class="wg-body"><div class="wg-in">
+        <div class="group wg-list" data-list="${esc(g)}">${rows}</div>
+        ${end}
+      </div></div>
+    </section>`;
+  };
+  const dayBodyHTML = k => {
+    const day = dayOf(k), pd = planDayFor(k);
     return `
     <div class="day-title">${fmtLong(k)}</div>
-    <div class="day-sub">${day.items.length && day.workouts.length ? day.workouts.map(w => esc(w.name)).join(' + ') : day.items.length ? 'Custom workout'
-      : st && st.away != null && pd && pd.workout ? (st.away ? `${esc(pd.workout.name)} moved to ${fmtShort(st.away)}` : 'Rest day')
-      : pd && pd.extra ? 'Rest day (moved)' : pd && pd.workout ? `${esc(pd.workout.name)} (no exercises yet)` : pd ? 'Rest day' : k < tk ? 'Nothing logged' : 'No workout planned'}${day.items.length && k < tk && !logged.has(k) && !day.session ? ' · not trained' : ''}${pd ? ` · ${esc(pd.plan.name)}${pd.index >= 0 ? `, day ${pd.index + 1} of ${pd.plan.days.length}` : ''}` : ''}${day.session ? ` · ${day.session.end ? 'Finished in ' + fmtMins(day.session.end - day.session.start) : 'In progress'}` : ''}</div>
-    ${isFinished(k) && hasSets(k) ? `<button class="capsule glass move-btn" id="sumBtn">${svg('<path d="M5 19V11M12 19V5M19 19v-6"/>', 16, 2.4)} Workout summary</button>` : ''}
-    ${nx ? `<button class="capsule glass move-btn" id="pullNext">${svg('<path d="M7 5l11 7-11 7z"/>', 15, 2.2)} Do ${esc(nx.workout.name)} today</button>` : ''}
-    ${canDoToday(k) ? `<button class="capsule glass move-btn" id="doToday">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16, 2.4)} Do it today</button>` : ''}
-    ${canRest ? `<button class="capsule glass move-btn" id="restDay">${svg('<path d="M4 12h13M13 7l5 5-5 5"/>', 15, 2.2)} ${k === tk ? "Can't make it today" : 'Move back a day'}</button>` : ''}
-    ${canUnrest ? `<button class="capsule glass move-btn" id="unrestDay">${svg('<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/>', 15, 2.2)} Undo move</button>` : ''}
-    ${canUnpin ? `<button class="capsule glass move-btn" id="unpinDay">${svg('<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/>', 15, 2.2)} Undo</button>` : ''}
-    ${(() => {
-      if (!day.items.length || !(day.session || logged.has(k))) return '';
-      const total = day.items.reduce((a, it) => a + Math.max(it.sets || 0, setsFor(it.exId, k).length), 0), done = day.items.reduce((a, it) => a + setsFor(it.exId, k).length, 0);
-      return total ? `<div class="dprog ${done >= total ? 'full' : ''}" role="progressbar" aria-label="Sets done" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${Math.round(100 * done / total)}%"></i></div>` : '';
-    })()}
-    ${day.items.length ? `<div class="group" id="dayList">${rows}</div>` : `<div class="day-empty"><span class="de-ic">${pd && !pd.workout
+    <div class="day-sub">${esc(dayLabel(k))}</div>
+    ${day.items.length ? `<div class="wgroups">${groups(k).map(gr => groupHTML(k, gr)).join('')}</div>` : `<div class="day-empty"><span class="de-ic">${pd && !pd.workout
         ? svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', 26, 1.8) : svg('<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', 26, 1.8)}</span>
       <b>${pd && !pd.workout ? 'Rest day' : k < tk ? 'Nothing logged' : 'Nothing planned'}</b>
       <span>${pd && !pd.workout ? 'Recovery is part of the plan.' : k < tk ? 'You can still add what you did.' : 'Add an exercise or a workout to get going.'}</span></div>`}
-    ${day.items.length && canFinish(k) ? `<button class="primary go-finish" id="finishDay">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish workout</button>` : ''}
     <button class="btn-tinted" id="addEx">${ICON_PLUS} Add exercise / workout</button>`;
   };
   const k = state.selected;
@@ -788,34 +1016,33 @@ function renderDay() {
   $('calBtn').onclick = () => { const d = parse(state.selected); go('calendar', { calMonth: new Date(d.getFullYear(), d.getMonth(), 1) }); };
   $('addEx').onclick = () => go('picker', { pickerQuery: '', pickerMode: data.workouts.length ? 'workouts' : 'exercises' });
   app.querySelectorAll('.day').forEach(b => b.onclick = () => pickDay(b.dataset.k));
-  app.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => go('log', { logExId: b.dataset.ex }));
-  if ($('finishDay')) $('finishDay').onclick = () => openFinish(state.selected);
-  if ($('restDay')) $('restDay').onclick = () => openSheet({ type: 'moveBack', k });
-  if ($('unpinDay')) $('unpinDay').onclick = () => { unpin(k); render(); };
-  if ($('unrestDay')) $('unrestDay').onclick = () => { unrest(k); render(); };
-  if ($('pullNext')) $('pullNext').onclick = () => pinToday();
-  if ($('doToday')) $('doToday').onclick = () => doToday(state.selected);
-  if ($('sumBtn')) $('sumBtn').onclick = () => go('summary', { sumDate: state.selected });
-  app.querySelectorAll('[data-trash]').forEach(b => b.onclick = () => {
-    const exId = b.dataset.trash, k = state.selected;
-    const hasSets = setsFor(exId, k).length > 0;
-    if (hasSets && state.pending !== 'trash:' + exId) { haptic('warn'); state.pending = 'trash:' + exId; return render(); }
+  app.querySelectorAll('#dayPager [data-ex]').forEach(b => b.onclick = () => go('log', { logExId: b.dataset.ex, logG: b.dataset.g }));
+  app.querySelectorAll('#dayPager [data-finish]').forEach(b => b.onclick = () => openFinish(k, b.dataset.finish));
+  app.querySelectorAll('#dayPager [data-sum]').forEach(b => b.onclick = () => go('summary', { sumDate: k, sumG: b.dataset.sum }));
+  app.querySelectorAll('#dayPager [data-move]').forEach(b => b.onclick = () => { haptic(); openSheet({ type: 'move', k, g: b.dataset.move }); });
+  // Fold / unfold a workout: the card closes in place (no redraw), the arrow turns, the line under the name changes
+  app.querySelectorAll('#dayPager [data-fold]').forEach(b => b.onclick = () => {
+    const g = b.dataset.fold, key = k + '|' + g, sec = b.closest('.wgroup'), fold = !state.collapsed.has(key);
+    haptic();
+    if (fold) state.collapsed.add(key); else state.collapsed.delete(key);
+    sec.classList.toggle('folded', fold);
+    sec.classList.remove('toggled'); void sec.offsetWidth; sec.classList.add('toggled');   // the line under the name fades in
+    b.setAttribute('aria-expanded', String(!fold));
+    b.setAttribute('aria-label', `${b.querySelector('.wg-name').textContent}, ${fold ? 'folded' : 'open'}`);
+  });
+  app.querySelectorAll('#dayPager [data-trash]').forEach(b => b.onclick = () => {
+    const exId = b.dataset.trash, g = b.dataset.g, key = 'trash:' + exId + '|' + g;
+    if (gSets(exId, k, g).length > 0 && state.pending !== key) { haptic('warn'); state.pending = key; return render(); }
     haptic('impact');
-    collapseOut(b.closest('.cell-wrap'), () => {
-      const d = ensureDay(k);
-      d.items = d.items.filter(i => i.exId !== exId);
-      data.sets = data.sets.filter(x => !(x.exId === exId && x.date === k));
-      delete state.drafts[exId + '|' + k];
-      if (rest && rest.date === k && rest.exId === exId) stopRest();
-      if (!d.items.length) clearEmptyDay(k, true);
-      save(); state.pending = null; render();
-    });
+    collapseOut(b.closest('.cell-wrap'), () => { removeExercise(exId, g, k); save(); state.pending = null; render(); });
   });
-  if ($('dayList')) makeSortable($('dayList'), (from, to) => {
-    const items = ensureDay(state.selected).items;
-    items.splice(to, 0, items.splice(from, 1)[0]);
+  // Reorder within a workout only
+  app.querySelectorAll('#dayPager .wg-list').forEach(list => makeSortable(list, (from, to) => {
+    const ids = [...list.querySelectorAll(':scope > .drag-row')].map(r => r.dataset.row);
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    reorderExercises(k, list.dataset.list, ids);
     save(); render();
-  });
+  }, { longPress: true }));
 
   // Swipe the day itself left/right to go to the next/previous day (the week strip follows)
   swipePager($('daySwipe'), $('dayPager'), {
@@ -834,16 +1061,17 @@ function logModel(k, idx) {
   const item = day.items[idx];
   const ex = item && exById(item.exId);
   if (!ex) return null;
-  const today = setsFor(ex.id, k);
+  const g = item.w != null ? item.w : OTHER;
+  const today = gSets(ex.id, k, g);   // this workout's sets of it (the same exercise can be in two workouts)
   const bySlot = {};
   today.forEach(s => { bySlot[s.slot] = s; });
   const maxSlot = today.reduce((m, s) => Math.max(m, s.slot), -1);
   const n = Math.max(item.sets || 0, maxSlot + 1);
-  const dkey = ex.id + '|' + k;
+  const dkey = ex.id + '|' + k + '|' + g;
   const drafts = (state.drafts[dkey] = state.drafts[dkey] || {});
   const prevK = prevDateOf(ex.id, k);
   const prevSets = prevK ? setsOf(ex.id, prevK) : [];
-  return { day, item, ex, today, bySlot, n, dkey, drafts, prevK, prevSets, idx, total: day.items.length };
+  return { k, day, item, g, ex, today, bySlot, n, dkey, drafts, prevK, prevSets, idx, total: day.items.length };
 }
 
 // Suggested values for a row that isn't done yet:
@@ -861,7 +1089,7 @@ function suggest(m, i) {
 
 function logBodyHTML(m) {
   const { ex, bySlot, n, prevK, prevSets } = m;
-  const prs = setPRs(ex.id, state.selected, m.today);
+  const k = m.k, prs = setPRs(ex.id, k, m.today), gs = groups(k);
   // Opening an exercise (not swiping between them, not a redraw): Last time and the set rows land one by one, like β
   const from = lastViewKey.split(':')[1];
   const land = o => (from === 'log' || from === 'history' || reduceMotion() ? '' : ` land" style="--o:${o}`);
@@ -881,8 +1109,13 @@ function logBodyHTML(m) {
   }
   const canMinus = n > 0 && !bySlot[n - 1];
   const vid = ytId(ex.video);
+  // Finish (this page's workout): on its last exercise, or once all its planned sets are done
+  const lastOfWorkout = !m.day.items.some((it, j) => j > m.idx && it.w === m.g);
+  const showFinish = (canFinish(k, m.g) || (k === todayKey() && !isFinished(k, m.g))) && (lastOfWorkout || setsLeft(k, m.g) === 0);
+  const gname = gs.length > 1 && m.g !== OTHER ? ((gs.find(x => x.id === m.g) || {}).name || 'workout') : 'workout';
+  const isLast = m.idx === m.total - 1;
   return `
-    <div class="eyebrow">Exercise ${m.idx + 1} of ${m.total}</div>
+    <div class="eyebrow">${k !== todayKey() ? fmtShort(k) + ' · ' : ''}Exercise ${m.idx + 1} of ${m.total}${gs.length > 1 ? ' · ' + esc((gs.find(x => x.id === m.g) || {}).name || '') : ''}</div>
     <div class="large-title">${esc(ex.name)}</div>
     <button class="lastbar" id="history">
       <span class="main"><span class="lb-label">${prevK ? `Last time · ${fmtShort(prevK)}` : 'Last time'}</span>
@@ -905,9 +1138,8 @@ function logBodyHTML(m) {
       <span>${plural(n, 'set')}</span>
       <button id="plus" aria-label="Add a set">+</button>
     </div>
-    ${(canFinish(state.selected) || (state.selected === todayKey() && !isFinished(state.selected))) && (m.idx === m.total - 1 || setsLeft(state.selected) === 0)
-      ? `<button class="primary go-finish finish-btn" id="finishHere">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish workout</button>` : ''}
-    ${m.idx === m.total - 1 ? `<button class="btn-tinted" id="addMore" ${isFinished(state.selected) ? 'style="margin-top:22px"' : ''}>${ICON_PLUS} Add exercise</button>` : ''}`;
+    ${showFinish ? `<button class="primary go-finish finish-btn" id="finishHere">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish ${esc(gname)}</button>` : ''}
+    ${isLast ? `<button class="btn-tinted" id="addMore" ${showFinish ? '' : 'style="margin-top:22px"'}>${ICON_PLUS} Add exercise</button>` : ''}`;
 }
 
 // Page dots: one per exercise. Tap one to jump there.
@@ -924,18 +1156,18 @@ function pageHTML(k, i) {
 function goPage(k, i, slide) {
   const items = dayOf(k).items;
   if (i < 0 || i >= items.length) return;
-  go('log', { logExId: items[i].exId, slide });
+  go('log', { logExId: items[i].exId, logG: items[i].w, slide });
 }
 function pagerShell(k, i, body) {
   return `
-    <header class="nav">${backBtn(fmtShort(k))}<span class="spacer"></span>${timerHTML(k)}</header>
+    <header class="nav">${backBtn(fmtShort(k))}<span class="spacer"></span><span id="timerSlot">${timerHTML(k, state.logG)}</span></header>
     <div class="swipe-area" id="swipeArea"><div class="pager" id="pager"><div class="slide-wrap ${state.slide ? 'from-' + state.slide : ''}">${body}</div></div></div>
     ${dotsHTML(k, i)}`;
 }
 function wirePager(k, i) {
   state.slide = null;
   $('back').onclick = () => go('day');
-  wireTimer(k);
+  wireTimer(k, state.logG);
   app.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { const j = Number(b.dataset.page); if (j !== i) goPage(k, j, j > i ? 'right' : 'left'); });
   const pager = $('pager');
   swipePager($('swipeArea'), pager, {
@@ -945,19 +1177,61 @@ function wirePager(k, i) {
   });
 }
 
+// Tick or untick set row i of the exercise on page idx (β's toggle). Returns 'undone', { bad, w, r } when a field is empty,
+// or the new set. The first set of a workout today starts that workout's timer; sets carry their workout (`w`).
+function toggleSet(k, idx, i) {
+  const m = logModel(k, idx); if (!m) return null;
+  const done = m.bySlot[i];
+  if (done) {
+    haptic();
+    m.drafts[i] = { w: W(done.weight), r: String(done.reps) };
+    if (done.v) state.keptVideos[m.dkey + '|' + i] = done.v;      // untick + tick again keeps its videos (β)
+    data.sets = data.sets.filter(s => s.id !== done.id);
+    return 'undone';
+  }
+  const v = suggest(m, i), w = parseW(v.w), r = parseR(v.r);
+  if (isNaN(w) || isNaN(r)) { haptic('error'); return { bad: true, w: isNaN(w), r: isNaN(r) }; }
+  haptic('impact');
+  const newSet = { id: uid(), exId: m.ex.id, date: k, slot: i, weight: fromU(w), reps: r, ts: Date.now(), w: m.g };
+  const kv = state.keptVideos[m.dkey + '|' + i];
+  if (kv) { newSet.v = kv; delete state.keptVideos[m.dkey + '|' + i]; }
+  // the first set of a workout today starts its timer
+  setSession(k, m.g, sessionOf(k, m.g) || (k === todayKey() ? { start: Date.now() } : null));
+  data.sets.push(newSet);
+  const it = ensureDay(k).items.find(x => x.exId === m.ex.id && x.w === m.g);
+  if (it && i + 1 > (it.sets || 0)) it.sets = i + 1;
+  state.justTicked = newSet.id;
+  delete m.drafts[i];
+  // A PR shows in its own row (orange numbers and a chip); no pop-up since v0.31, like Training β
+  const newPR = !!setPRs(m.ex.id, k, [newSet])[newSet.id];
+  if (newPR) setTimeout(() => haptic('success'), 140);
+  if (k === todayKey() && !isFinished(k, m.g)) {
+    const total = Math.max(it ? it.sets || 0 : 0, m.n), doneNow = gSets(m.ex.id, k, m.g).length;
+    if (total >= 2 && doneNow < total) startRest(m.ex.id); else stopRest();   // last set of this exercise: off
+    if (setsLeft(k, m.g) === 0 && !newPR) {
+      setTimeout(() => haptic('success'), 140);
+      toast(`<span class="tic" style="background:var(--green-soft);color:var(--green)">${ICON_OK}</span><span>All planned sets done<small>Finish the workout when you're ready</small></span>`);
+    }
+  }
+  return newSet;
+}
+
 function renderLog() {
   const k = state.selected;
-  const idx = dayOf(k).items.findIndex(it => it.exId === state.logExId);
+  // The page: the exercise in the workout asked for, or the workout it was logged in first
+  let idx = dayOf(k).items.findIndex(it => it.exId === state.logExId && it.w === state.logG);
+  if (idx < 0) { const j = logStart(state.logExId, k); idx = j == null ? -1 : j; }
   const m = idx >= 0 && logModel(k, idx);
   if (!m) return go('day');
+  state.logG = m.g;
   const { ex, bySlot, n, drafts } = m;
   const item = new Proxy({}, { get: (_, p) => realItem()[p], set: (_, p, v) => { realItem()[p] = v; return true; } });
-  function realItem() { return ensureDay(k).items.find(it => it.exId === ex.id); }
+  function realItem() { return ensureDay(k).items.find(it => it.exId === ex.id && it.w === m.g); }
   app.innerHTML = pagerShell(k, idx, logBodyHTML(m));
   wirePager(k, idx);
 
   const changed = () => { save(); state.pending = null; render(); };
-  if ($('finishHere')) $('finishHere').onclick = () => openFinish(k);
+  if ($('finishHere')) $('finishHere').onclick = () => openFinish(k, m.g);
   if ($('addMore')) $('addMore').onclick = () => go('picker', { pickerQuery: '', pickerMode: 'exercises', anim: 'up' });
   $('history').onclick = () => go('history', { stat: 'e1rm' });
   $('noteBtn').onclick = () => openSheet({ type: 'note', exId: ex.id });
@@ -997,34 +1271,9 @@ function renderLog() {
           if (!done && !isNaN(parseW(wIn.value)) && !isNaN(parseR(rIn.value))) { if (i + 1 < n) np = { ...np, i: i + 1, field: 'w' }; else padClose(); }
         }
       }
-      if (done) {
-        haptic();
-        drafts[i] = { w: W(done.weight), r: String(done.reps) };
-        data.sets = data.sets.filter(s => s.id !== done.id);
-        state.justUnticked = i;
-        changed(); return;
-      }
-      const w = parseW(wIn.value), r = parseR(rIn.value);
-      if (isNaN(w)) wIn.classList.add('bad');
-      if (isNaN(r)) rIn.classList.add('bad');
-      if (isNaN(w) || isNaN(r)) return haptic('error');
-      haptic('impact');
-      const newSet = { id: uid(), exId: ex.id, date: k, slot: i, weight: fromU(w), reps: r, ts: Date.now() };
-      data.sets.push(newSet);
-      state.justTicked = newSet.id;
-      delete drafts[i];
-      if (i + 1 > (item.sets || 0)) item.sets = i + 1;
-      const d = ensureDay(k);
-      if (!d.session && k === todayKey()) setSession(d, { start: Date.now() }); // first set logged today starts the timer
-      // A PR shows in its own row (orange numbers and a chip); no pop-up since v0.31, like Training β
-      const newPR = !!setPRs(ex.id, k, [newSet])[newSet.id];
-      if (newPR) setTimeout(() => haptic('success'), 140);
-      if (k === todayKey() && !isFinished(k)) {
-        const total = Math.max(item.sets || 0, n), doneNow = setsFor(ex.id, k).length;
-        if (total >= 2 && doneNow < total) startRest(ex.id); else stopRest();   // last set of this exercise: off
-        if (setsLeft(k) === 0 && !newPR) setTimeout(() => haptic('success'), 140);
-        if (setsLeft(k) === 0 && !newPR) toast(`<span class="tic" style="background:var(--green-soft);color:var(--green)">${ICON_OK}</span><span>All planned sets done<small>Finish the workout when you're ready</small></span>`);
-      }
+      const res = toggleSet(k, idx, i);
+      if (res === 'undone') { state.justUnticked = i; return changed(); }
+      if (res && res.bad) { if (res.w) wIn.classList.add('bad'); if (res.r) rIn.classList.add('bad'); return; }
       changed();
     };
   });
@@ -1034,7 +1283,7 @@ function renderLog() {
    The iPhone keyboard in a web app always comes with a bar of arrows and ✓, and guesses at AutoFill.
    So the set fields don't open it: tapping one slides up this pad instead. The fields stay real <input>s
    (readonly, never focused), and every change goes through their normal 'input' / 'change' events. */
-let np = null;   // { exId, i, field: 'w' | 'r', fresh }
+let np = null;   // { exId, g (its workout), i, field: 'w' | 'r', fresh }
 const padInput = () => np && app.querySelector(`#pager .setrow[data-i="${np.i}"] .${np.field}`);
 const padRows = () => app.querySelectorAll('#pager .setrow').length;
 function padEl() {
@@ -1051,7 +1300,7 @@ function padEl() {
 function padOpen(exId, i, field) {
   const was = np;
   if (was && (was.i !== i || was.field !== field)) padCommit();
-  np = { exId, i, field, fresh: true };
+  np = { exId, g: state.logG, i, field, fresh: true };
   if (!was) haptic();
   padDraw();
   const el = padEl();
@@ -1135,7 +1384,7 @@ function padDraw() {
 // Called after every screen draw: the pad follows the redrawn fields, or closes if you left the exercise
 function padAfterRender() {
   if (!np) return;
-  if (state.tab !== 'today' || state.views.today !== 'log' || state.logExId !== np.exId || state.sheet || !padInput()) {
+  if (state.tab !== 'today' || state.views.today !== 'log' || state.logExId !== np.exId || state.logG !== np.g || state.sheet || !padInput()) {
     padClose(); return;
   }
   padDraw();
@@ -1260,59 +1509,77 @@ function renderRest() {
 }
 
 /* ================= Workout summary ================= */
-function renderSummary() {
-  const k = state.sumDate || state.selected;
-  const d = dayOf(k), ss = setsOn(k).slice().sort((a, b) => a.ts - b.ts);
-  if (!ss.length && !(d.session && d.session.end)) return go('day');
-  const order = d.items.map(i => i.exId);
-  const exIds = [...new Set([...order.filter(id => ss.some(s => s.exId === id)), ...ss.map(s => s.exId)])].filter(exById);
-  const vol = ss.reduce((a, s) => a + s.weight * s.reps, 0);
-  const title = d.workouts.length ? d.workouts.map(w => esc(w.name)).join(' + ') : 'Custom workout';
-  // Per exercise: its best-ever set (trophy) and the sets that beat the same set last time (like Training β's summary)
+// A workout's summary (`g`), or the whole day's (no `g`). PRs and "last time" are per exercise, as everywhere (β's summary).
+function summary(k, g) {
+  const d = dayOf(k), one = g !== undefined && g !== null;
+  const ss = (one ? groupSets(k, g) : setsOn(k)).slice().sort((a, b) => a.ts - b.ts);
+  // the day's order first, then anything else logged that day
+  const exIds = [];
+  for (const id of [...d.items.filter(i => !one || i.w === g).map(i => i.exId), ...ss.map(s => s.exId)])
+    if (!exIds.includes(id) && ss.some(s => s.exId === id) && exById(id)) exIds.push(id);
+  const mineOf = id => (one ? gSets(id, k, g) : setsOf(id, k));
+  const exercises = exIds.map(id => {
+    const mine = mineOf(id), best = mine.reduce((a, b) => (e1rm(b) > e1rm(a) ? b : a));
+    let delta = null;   // null = first time; otherwise % change of the best set's estimated 1RM
+    const pk = prevDateOf(id, k);
+    if (pk) { const pb = Math.max(...setsOf(id, pk).map(e1rm)); delta = Math.round(((e1rm(best) - pb) / pb) * 100); }
+    return { id, name: exById(id).name, sets: mine.length, best, delta };
+  });
+  // Per exercise: its best-ever set (trophy) and the sets that beat the same set last time
   const prs = exIds.map(id => {
-    const mine = setsOf(id, k), marks = setPRs(id, k, mine);
+    const mine = mineOf(id), marks = setPRs(id, k, mine);
     const prSets = mine.filter(s => marks[s.id]);
     if (!prSets.length) return null;
     const top = prSets.reduce((a, b) => (e1rm(b) > e1rm(a) ? b : a));
     const bestSet = prSets.find(s => marks[s.id].best);
-    const best = bestSet ? prFor(id, k) : null;
-    const ups = prSets.filter(s => !marks[s.id].best).map(s => `set ${s.slot + 1} ${marks[s.id].chip}`);
-    return { id, set: bestSet || top, best, ups };
+    const bp = bestSet ? prFor(id, k) : null;
+    const ups = prSets.filter(s => !marks[s.id].best).map(s => ({ n: s.slot + 1, chip: marks[s.id].chip }));
+    return { id, name: exById(id).name, set: bestSet || top, best: bp ? { now: bp.now, prev: bp.prev } : null, ups };
   }).filter(Boolean);
-  const rows = exIds.map(id => {
-    const mine = setsOf(id, k), best = mine.reduce((a, b) => (e1rm(b) > e1rm(a) ? b : a));
-    const pk = prevDateOf(id, k);
-    let delta = '<span class="delta same">First time</span>';
-    if (pk) {
-      const pb = Math.max(...setsOf(id, pk).map(e1rm));
-      const pct = Math.round(((e1rm(best) - pb) / pb) * 100);
-      delta = pct > 0 ? `<span class="delta up">▲ ${pct}%</span>` : pct < 0 ? `<span class="delta down">▼ ${-pct}%</span>` : '<span class="delta same eq" aria-label="Same as last time">=</span>';
-    }
-    return cell({ attrs: `data-sx="${id}"`, main: esc(exById(id).name), sub: numText(`${plural(mine.length, 'set')} · best ${setTxt(best)}`), detail: delta });
+  const so = one ? sessionOf(k, g) : null;
+  const durationMs = one ? (so && so.end != null ? so.end - so.start : null) : isFinished(k) ? dayDuration(k) : null;
+  const gr = one ? groups(k).find(x => x.id === g) : null;
+  return { title: gr ? gr.name : d.workouts.length ? d.workouts.map(w => w.name).join(' + ') : 'Custom workout',
+           durationMs, sets: ss.length, volumeKg: ss.reduce((a, s) => a + s.weight * s.reps, 0), exercises, prs };
+}
+function renderSummary() {
+  const k = state.sumDate || state.selected, g = state.sumG == null ? undefined : state.sumG;
+  const sum = summary(k, g);
+  if (!sum.sets && sum.durationMs == null) return go('day');
+  const rows = sum.exercises.map(x => {
+    const delta = x.delta == null ? '<span class="delta same">First time</span>'
+      : x.delta > 0 ? `<span class="delta up">▲ ${x.delta}%</span>` : x.delta < 0 ? `<span class="delta down">▼ ${-x.delta}%</span>` : '<span class="delta same eq" aria-label="Same as last time">=</span>';
+    return cell({ attrs: `data-sx="${x.id}"`, main: esc(x.name), sub: numText(`${plural(x.sets, 'set')} · best ${setTxt(x.best)}`), detail: delta });
   }).join('');
-  const isToday = k === todayKey();
+  const isToday = k === todayKey(), n = sum.exercises.length;
   app.innerHTML = `
     <header class="nav">${backBtn('Day')}</header>
     <div class="sum-hero">
       <div class="sum-check">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 38, 2.8)}${burstHTML('big', 14)}</div>
       <div class="large-title">${isToday ? 'Workout complete' : 'Workout summary'}</div>
-      <div class="day-sub">${title} · ${fmtLong(k)}</div>
+      <div class="day-sub">${esc(sum.title)} · ${fmtLong(k)}</div>
     </div>
     <div class="stat-row two-by-two">
-      <div class="stat"><div class="stat-n">${d.session && d.session.end ? fmtMins(d.session.end - d.session.start) : '–'}</div><div class="stat-l">duration</div></div>
-      <div class="stat"><div class="stat-n">${ss.length}</div><div class="stat-l">sets</div></div>
-      <div class="stat"><div class="stat-n hero">${Math.round(toU(vol)).toLocaleString('en-GB')}</div><div class="stat-l">${U()} lifted</div></div>
-      <div class="stat"><div class="stat-n">${exIds.length}</div><div class="stat-l">${exIds.length === 1 ? 'exercise' : 'exercises'}</div></div>
+      <div class="stat"><div class="stat-n">${sum.durationMs != null ? fmtMins(sum.durationMs) : '–'}</div><div class="stat-l">duration</div></div>
+      <div class="stat"><div class="stat-n">${sum.sets}</div><div class="stat-l">sets</div></div>
+      <div class="stat"><div class="stat-n hero">${Math.round(toU(sum.volumeKg)).toLocaleString('en-GB')}</div><div class="stat-l">${U()} lifted</div></div>
+      <div class="stat"><div class="stat-n">${n}</div><div class="stat-l">${n === 1 ? 'exercise' : 'exercises'}</div></div>
     </div>
-    ${prs.length ? `<div class="section">Personal records</div><div class="group">${prs.map(({ id, set, best, ups }) => `<button class="cell" data-sx="${id}"><span class="lead-ic">${best ? ICON_TROPHY : ICON_UP}</span>
-      <span class="main"><div>${esc(exById(id).name)}</div>${best ? `<div class="sub">Est. 1RM ${fmtStat(toU(best.now), 'e1rm')} ${U()} · up ${fmtStat(toU(best.now - best.prev), 'e1rm')} ${U()}</div>` : ''}${ups.length ? `<div class="sub">${best ? 'Also ' : 'Beat last time: '}${esc(ups.join(', '))}</div>` : ''}</span>
-      <span class="detail nt-wrap">${numText(setTxt(set), 'heavy g-pr')}</span><span class="chev">${ICON_CHEV}</span></button>`).join('')}</div>` : ''}
-    ${exIds.length ? `<div class="section">Exercises</div><div class="group">${rows}</div>
+    ${sum.prs.length ? `<div class="section">Personal records</div><div class="group">${sum.prs.map(({ id, name, set, best, ups }) => {
+      const up = ups.map(u => `set ${u.n} ${u.chip}`);
+      return `<button class="cell" data-sx="${id}"><span class="lead-ic">${best ? ICON_TROPHY : ICON_UP}</span>
+      <span class="main"><div>${esc(name)}</div>${best ? `<div class="sub">Est. 1RM ${fmtStat(toU(best.now), 'e1rm')} ${U()} · up ${fmtStat(toU(best.now - best.prev), 'e1rm')} ${U()}</div>` : ''}${up.length ? `<div class="sub">${best ? 'Also ' : 'Beat last time: '}${esc(up.join(', '))}</div>` : ''}</span>
+      <span class="detail nt-wrap">${numText(setTxt(set), 'heavy g-pr')}</span><span class="chev">${ICON_CHEV}</span></button>`; }).join('')}</div>` : ''}
+    ${n ? `<div class="section">Exercises</div><div class="group">${rows}</div>
       <div class="footnote">Arrows compare each exercise's best set (estimated 1RM) with the last time you did it.</div>` : ''}
     <button class="primary" id="sumDone" style="margin-top:24px">Done</button>`;
   $('back').onclick = () => go('day');
   $('sumDone').onclick = () => go('day');
-  app.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { state.selected = k; go('log', { logExId: b.dataset.sx }); });
+  app.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => {
+    const exId = b.dataset.sx, items = dayOf(k).items;
+    const own = g !== undefined && items.some(i => i.exId === exId && i.w === g);
+    state.selected = k; go('log', { logExId: exId, logG: own ? g : null });
+  });
 }
 
 /* ================= Finger-following swipe ================= */
@@ -1371,7 +1638,7 @@ function swipePager(surface, target, opts) {
     target.style.transform = `translateX(${s.base}px)`;
   }, { passive: true });
   surface.addEventListener('touchmove', e => {
-    if (!s) return;
+    if (!s || dragLive) return;
     const t = e.touches[0];
     const fx = t.clientX - s.x, dy = t.clientY - s.y;
     if (!s.axis) {
@@ -1414,112 +1681,178 @@ function swipePager(surface, target, opts) {
   surface.addEventListener('click', e => { if (performance.now() < noTapUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
-/* ================= Session timer ================= */
+/* Each workout on a day has its own timer and its own Finish (v0.33, ported line by line from Training β's Model/Sessions.swift).
+   Stored as `sessions` on the day (group id → {start, end}). The day's own `session` (the shared format) is kept as the span
+   of them all, so a day still reads as in progress / finished. Older days have only `session`: it belongs to the workouts
+   that have logged sets (or the first workout), until the day is next changed. */
+// Every workout's timer on a day
+function sessions(k) {
+  const d = dayOf(k);
+  if (d.sessions && typeof d.sessions === 'object') return d.sessions;
+  if (!d.session) return {};
+  const gs = groups(k).map(g => g.id), withSets = gs.filter(g => groupSets(k, g).length);
+  const out = {};
+  (withSets.length ? withSets : gs.slice(0, 1)).forEach(g => { out[g] = { ...d.session }; });
+  return out;
+}
+const sessionOf = (k, g) => sessions(k)[g] || null;
+// The day's shared `session`: from the first start to the last end (open while any workout runs)
+function span(ss) {
+  const v = Object.values(ss); if (!v.length) return null;
+  const start = Math.min(...v.map(s => s.start));
+  return v.some(s => s.end == null) ? { start } : { start, end: Math.max(...v.map(s => s.end)) };
+}
+function putSessions(day, ss) {
+  if (Object.keys(ss).length) day.sessions = ss; else delete day.sessions;
+  const sp = span(ss); if (sp) day.session = sp; else delete day.session;
+}
+// Change one workout's timer (null removes it), keeping the day's span in step. (`base`: the timers as they were before
+// sets were added in the same change, like β, which reads them from the data before that change.)
+function setSession(k, g, s, base) {
+  const ss = { ...(base || sessions(k)) };
+  if (s) ss[g] = s; else delete ss[g];
+  putSessions(ensureDay(k), ss);
+}
+
+// Per workout (no `g`: the whole day)
+function isFinished(k, g) {
+  if (g !== undefined) { const s = sessionOf(k, g); return !!(s && s.end != null); }
+  const ss = sessions(k), gs = groups(k);
+  if (!gs.length) { const s = dayOf(k).session; return !!(s && s.end != null); }   // an older day with a finished timer and no workouts
+  return gs.every(x => ss[x.id] && ss[x.id].end != null);
+}
+function isRunning(k, g) {
+  if (g !== undefined) { const s = sessionOf(k, g); return !!s && s.end == null; }
+  return Object.values(sessions(k)).some(s => s.end == null);
+}
+// Finish is offered for a workout that's running, or for today's workout once something in it is logged.
+const canFinish = (k, g) => !isFinished(k, g) && (isRunning(k, g) || (k === todayKey() && groupSets(k, g).length > 0));
+const setsLeft = (k, g) => dayOf(k).items.reduce((a, it) => (g === undefined || it.w === g ? a + Math.max(0, (it.sets || 0) - gSets(it.exId, k, it.w).length) : a), 0);
+// Time spent: each workout's duration added up
+const dayDuration = k => Object.values(sessions(k)).reduce((a, s) => a + ((s.end != null ? s.end : s.start) - s.start), 0);
+// The last set logged in a workout that day
+const lastSetTs = (k, g) => { const ss = groupSets(k, g); return ss.length ? Math.max(...ss.map(s => s.ts)) : null; };
+
+// Pausing is kept on this device only (like β's tt.paused): 'day|group' → when it was paused (ms)
+let pausedAt = (() => { try { const v = JSON.parse(localStorage.getItem('tt.paused')); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } })();
+const savePaused = () => { try { localStorage.setItem('tt.paused', JSON.stringify(pausedAt)); } catch (e) {} };
+const pauseKey = (k, g) => k + '|' + g;
+const isPaused = (k, g) => pausedAt[pauseKey(k, g)] != null && isRunning(k, g);
+// The timer's time: up to now, or up to when it was paused
+function elapsed(k, g) {
+  const s = sessionOf(k, g); if (!s) return 0;
+  const p = pausedAt[pauseKey(k, g)];
+  return (s.end != null ? s.end : p != null ? p : Date.now()) - s.start;
+}
+// "Now" for a workout: when its timer was paused, or now
+const clock = (k, g) => (isPaused(k, g) ? pausedAt[pauseKey(k, g)] : Date.now());
+function clearPause(k, g) { if (pausedAt[pauseKey(k, g)] != null) { delete pausedAt[pauseKey(k, g)]; savePaused(); } }
+function startTimer(k, g) {
+  haptic('impact');
+  clearPause(k, g);
+  setSession(k, g, { start: Date.now() });
+}
+// Resume a finished workout (Duration sheet)
+function resume(k, g) {
+  const s = sessionOf(k, g); if (!s) return;
+  clearPause(k, g);
+  setSession(k, g, { start: s.start });
+}
+// Tapping the timer: start it, pause it, carry on. (Ending is only Finish workout.)
+function tapTimer(k, g) {
+  const s = sessionOf(k, g);
+  if (!s) return startTimer(k, g);
+  if (s.end != null) return;
+  const p = pausedAt[pauseKey(k, g)];
+  if (p != null) {
+    haptic('impact');
+    clearPause(k, g);
+    setSession(k, g, { start: s.start + (Date.now() - p) });   // the paused time doesn't count
+  } else {
+    haptic();
+    pausedAt[pauseKey(k, g)] = Date.now(); savePaused();
+  }
+}
+
+/* ================= Session timer (the exercise screen's top right: the timer of the workout on screen) ================= */
 let timerTick = null;
 const fmtDur = ms => {
   const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 };
 const fmtMins = ms => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
-const setsLeft = k => dayOf(k).items.reduce((a, it) => a + Math.max(0, (it.sets || 0) - setsFor(it.exId, k).length), 0);
 
-// The timer runs until "Finish workout" (button, or tapping the running timer).
-function timerHTML(k) {
-  const s = dayOf(k).session;
-  if (!s && k !== todayKey()) return canDoToday(k) ? `<button class="capsule glass" id="doTodayHdr">Do it today</button>` : '';   // no timer when filling in another day
-  if (!s) return `<button class="capsule glass timer" id="timer" aria-label="Start session timer">${ICON_TIMER}<span>Start</span></button>`;
-  if (s.end) return `<button class="capsule glass timer ended" id="timer" aria-label="Workout finished, tap to change duration">${ICON_OK}<span>${fmtMins(s.end - s.start)}</span></button>`;
-  return `<button class="capsule glass timer running" id="timer" aria-label="Session time, tap to finish"><span class="rec"></span><span id="timerText">${fmtDur(Date.now() - s.start)}</span></button>`;
+// Start → running time (tap: pause, tap: carry on) → finished duration (tap: change it). Only Finish ends a workout.
+function timerHTML(k, g) {
+  const s = sessionOf(k, g);
+  if (!s && k !== todayKey()) return '';   // no timer when filling in another day
+  if (s && s.end != null) return `<button class="capsule glass timer ended" id="timer" aria-label="Workout finished, tap to change duration">${ICON_OK}<span>${fmtMins(s.end - s.start)}</span></button>`;
+  if (s) {
+    const p = isPaused(k, g);
+    return `<button class="capsule glass timer running ${p ? 'paused' : ''}" id="timer" aria-label="${p ? 'Timer paused, tap to carry on' : 'Session time, tap to pause'}"><span class="tmark">${p ? `<span class="tpause">${ICON_PAUSE}</span>` : '<span class="rec"></span>'}</span><span id="timerText">${fmtDur(elapsed(k, g))}</span></button>`;
+  }
+  return `<button class="capsule glass timer" id="timer" aria-label="Start session timer">${ICON_TIMER}<span>Start</span></button>`;
 }
-function wireTimer(k) {
-  if ($('doTodayHdr')) $('doTodayHdr').onclick = () => doToday(k);
-  if (!$('timer')) return;
-  $('timer').onclick = () => {
-    const day = ensureDay(k);
-    const s = day.session;
-    if (!s) { haptic('impact'); setSession(day, { start: Date.now() }); save(); return render(); }
-    if (s.end) return openSheet({ type: 'duration', k });
-    openFinish(k);
+function wireTimer(k, g) {
+  clearInterval(timerTick);
+  const b = $('timer'); if (!b) return;
+  b.onclick = () => {
+    const s = sessionOf(k, g);
+    if (s && s.end != null) return openFinish(k, g);
+    const fresh = !s;
+    tapTimer(k, g); save();
+    if (fresh) return render();                         // started: Finish may show on this page now
+    const slot = $('timerSlot'); if (!slot) return;   // paused / carried on: only the timer changes
+    slot.innerHTML = timerHTML(k, g);
+    $('timer').classList.add('pop');
+    wireTimer(k, g);
   };
-  const s = dayOf(k).session;
-  if (s && !s.end) timerTick = setInterval(() => { const t = $('timerText'); if (t) t.textContent = fmtDur(Date.now() - s.start); }, 1000);
+  if (isRunning(k, g) && !isPaused(k, g)) timerTick = setInterval(() => { const t = $('timerText'); if (t) t.textContent = fmtDur(elapsed(k, g)); }, 1000);
 }
 
 /* Duration sheet: confirm/adjust the workout length to the minute */
 const HOUR_OPTS = Array.from({ length: 10 }, (_, i) => ({ v: i, label: String(i) }));
 const MIN_OPTS = Array.from({ length: 60 }, (_, i) => ({ v: i, label: pad(i) }));
-/* Finish workout: confirm the duration to the minute, and offer to log sets that were filled in but not ticked */
-function untickedSets(k) {
+/* Finish a workout: confirm the duration to the minute, and offer to log sets that were filled in but not ticked */
+function untickedSets(k, g) {
   const out = [];
   dayOf(k).items.forEach((it, idx) => {
-    const m = logModel(k, idx); if (!m) return;
+    const m = logModel(k, idx); if (!m || m.g !== g) return;
     for (let i = 0; i < m.n; i++) {
       if (m.bySlot[i]) continue;
       const v = suggest(m, i), w = parseW(v.w), r = parseR(v.r);
-      out.push({ exId: m.ex.id, slot: i, w, r, ok: !isNaN(w) && !isNaN(r) });
+      out.push({ exId: m.ex.id, g: m.g, slot: i, w, r, ok: !isNaN(w) && !isNaN(r) });
     }
   });
   return out;
 }
-/* Training β keeps a timer per workout on a day (`sessions`: workout id → {start, end}) and keeps `session` as the span of
-   them all. This app has one timer per day, so whenever it changes `session` it keeps β's timers in step (v0.31):
-   finishing ends the ones still running, resuming carries on the ones that ended last, and a new duration moves the
-   earliest start and the latest end. Days without `sessions` are unchanged. */
-function setSession(d, next) {
-  const prev = d.session, ss = d.sessions && typeof d.sessions === 'object' ? d.sessions : null;
-  if (!next) { delete d.session; delete d.sessions; return; }
-  d.session = next;
-  if (!ss) return;
-  const ids = Object.keys(ss).filter(g => ss[g] && typeof ss[g] === 'object' && Number.isFinite(ss[g].start));
-  if (!ids.length || !prev) { delete d.sessions; return; }   // a fresh start: β works its timers out from `session`
-  if (ids.length === 1) { ss[ids[0]] = Object.assign({}, next); return; }
-  const out = {};
-  ids.forEach(g => { out[g] = Object.assign({}, ss[g]); });
-  if (next.end == null && prev.end != null) {
-    const last = Math.max(...ids.map(g => out[g].end || 0));
-    ids.forEach(g => { if (out[g].end === last) delete out[g].end; });
-  } else if (next.end != null && prev.end == null) {
-    ids.forEach(g => { if (out[g].end == null) out[g].end = Math.max(out[g].start, next.end); });
-  }
-  const first = ids.reduce((a, g) => (out[g].start < out[a].start ? g : a));
-  out[first].start = next.start;
-  if (next.end != null) {
-    const lastG = ids.reduce((a, g) => ((out[g].end || 0) > (out[a].end || 0) ? g : a));
-    out[lastG].end = next.end;
-  }
-  ids.forEach(g => { if (out[g].end != null && out[g].end < out[g].start) out[g].end = out[g].start; });
-  d.sessions = out;
-}
-const isFinished = k => { const s = dayOf(k).session; return !!(s && s.end); };
-const isRunning = k => { const s = dayOf(k).session; return !!(s && s.start && !s.end); };
-// Finish workout is offered for a workout that's running, or for today once something is logged.
-// (Past days you're just filling in afterwards don't get a timer or a Finish button.)
-const canFinish = k => !isFinished(k) && (isRunning(k) || (k === todayKey() && hasSets(k)));
-const openFinish = k => openSheet({ type: 'duration', k });
+const openFinish = (k, g) => openSheet({ type: 'duration', k, g });
 const LONG_GAP = 15 * 60000;   // a last set longer ago than this means the timer ran on after the workout
 function sheetDuration(el) {
-  const st = state.sheet, k = st.k;
-  const day = dayOf(k);
-  const s = day.session;
-  const editing = s && s.end;
-  const loggedToday = setsOn(k).slice();
-  const unticked = editing ? [] : untickedSets(k);
+  const st = state.sheet, k = st.k, g = st.g;
+  const s = sessionOf(k, g);
+  const editing = !!(s && s.end != null);
+  const logged = groupSets(k, g);
+  const unticked = editing ? [] : untickedSets(k, g);
   const okUnticked = unticked.filter(u => u.ok);
   if (st.logRest === undefined) st.logRest = okUnticked.length > 0;
-  // Default duration: the timer, or (if it never ran) the time since the first logged set.
+  // Default duration: the timer (up to its pause), or (if it never ran) the time since the first logged set.
   // Forgot to press Finish? If the last ticked set was a while ago, the workout ends at that set instead of now.
-  const firstTs = loggedToday.length ? Math.min(...loggedToday.map(x => x.ts)) : null;
-  const lastTs = loggedToday.length ? Math.max(...loggedToday.map(x => x.ts)) : null;
-  const ranLong = !editing && lastTs && Date.now() - lastTs > LONG_GAP && (!s || lastTs > s.start);
-  const endAt = editing ? s.end : ranLong ? lastTs : Date.now();
-  const ms = s ? endAt - s.start : firstTs && (k === todayKey() || ranLong) ? endAt - firstTs : 0;
+  const firstTs = logged.length ? Math.min(...logged.map(x => x.ts)) : null;
+  const lastTs = logged.length ? Math.max(...logged.map(x => x.ts)) : null;
+  const now = clock(k, g);
+  const ranLong = !editing && lastTs != null && now - lastTs > LONG_GAP && (!s || lastTs > s.start);
+  const endAt = editing ? s.end : ranLong ? lastTs : now;
+  const ms = s ? endAt - s.start : firstTs != null && (k === todayKey() || ranLong) ? endAt - firstTs : 0;
   const mins = Math.max(0, Math.round(ms / 60000));
   const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const nothing = !loggedToday.length && !(st.logRest && okUnticked.length);
-  el.innerHTML = sheetOpen('Finish workout',
-    `${closeBtn('sCancel')}<b>${editing ? 'Duration' : 'Finish workout'}</b>${okBtn('sSave', editing ? 'Save duration' : 'Finish workout')}`,
+  const nothing = !logged.length && !(st.logRest && okUnticked.length);
+  const gr = groups(k).find(x => x.id === g);
+  const title = editing ? 'Duration' : `Finish ${gr && gr.id !== OTHER ? gr.name : 'workout'}`;
+  el.innerHTML = sheetOpen(title,
+    `${closeBtn('sCancel')}<b>${esc(title)}</b>${okBtn('sSave', editing ? 'Save duration' : 'Finish workout')}`,
     `${!editing ? `
-      <div class="finish-summary">${plural(loggedToday.length, 'set')} logged${unticked.length ? ` · ${plural(unticked.length, 'set')} not ticked` : ''}</div>
+      <div class="finish-summary">${plural(logged.length, 'set')} logged${unticked.length ? ` · ${plural(unticked.length, 'set')} not ticked` : ''}</div>
       ${okUnticked.length ? `
         <div class="group"><label class="set-row"><span class="lbl">Log the ${plural(okUnticked.length, 'unticked set')} as shown</span><input type="checkbox" switch class="switch" id="logRest" ${st.logRest ? 'checked' : ''}></label></div>
         <div class="footnote">Uses the weight and reps shown in each row.${unticked.length > okUnticked.length ? ` ${plural(unticked.length - okUnticked.length, 'set')} without numbers will be skipped.` : ''}</div>` : ''}
@@ -1537,26 +1870,29 @@ function sheetDuration(el) {
   initWheel('wM', mins % 60);
   if ($('logRest')) $('logRest').onchange = e => { st.logRest = e.target.checked; st.h = wheelIndex('wH'); st.m = wheelIndex('wM'); renderSheet(); initWheel('wH', st.h); initWheel('wM', st.m); };
   $('sCancel').onclick = () => closeSheet();
-  if ($('sResume')) $('sResume').onclick = () => { const d = ensureDay(k); setSession(d, { start: d.session.start }); save(); closeSheet(); render(); };
+  if ($('sResume')) $('sResume').onclick = () => { resume(k, g); haptic(); save(); closeSheet(); render(); };
   $('sSave').onclick = () => {
     const total = (HOUR_OPTS[wheelIndex('wH')].v * 60 + MIN_OPTS[wheelIndex('wM')].v) * 60000;
-    const d = ensureDay(k);
+    const base = sessions(k);
+    ensureDay(k);
     if (!editing && st.logRest) {
       let ts = ranLong ? lastTs + 1 : Date.now();
       okUnticked.forEach(u => {
-        data.sets.push({ id: uid(), exId: u.exId, date: k, slot: u.slot, weight: fromU(u.w), reps: u.r, ts: ts++ });
-        delete (state.drafts[u.exId + '|' + k] || {})[u.slot];
+        data.sets.push({ id: uid(), exId: u.exId, date: k, slot: u.slot, weight: fromU(u.w), reps: u.r, ts: ts++, w: u.g });
+        delete (state.drafts[u.exId + '|' + k + '|' + u.g] || {})[u.slot];
       });
     }
     // A running timer keeps its start and the duration sets the end; otherwise the duration counts back from the end
-    if (s && !editing) setSession(d, { start: s.start, end: s.start + total });
-    else { const end = editing ? s.end : endAt; setSession(d, { start: end - total, end }); }
+    if (s && !editing) setSession(k, g, { start: s.start, end: s.start + total }, base);
+    else { const end = editing ? s.end : endAt; setSession(k, g, { start: end - total, end }, base); }
+    padClose();
+    clearPause(k, g);
     save();
     state.sheet = null;
     if (editing) { haptic(); return render(); }
     haptic('success');
     stopRest();
-    if (hasSets(k)) go('summary', { sumDate: k }); else go('day');
+    if (groupSets(k, g).length) go('summary', { sumDate: k, sumG: g }); else go('day');
   };
 }
 
@@ -1573,12 +1909,15 @@ function renderPicker() {
   $('back').onclick = () => go('day');
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (state.pickerMode !== b.dataset.m) state.soft = true; state.pickerMode = b.dataset.m; render(); });
   const results = $('results');
-  const inDay = dayOf(state.selected).items.map(i => i.exId);
+  const inDay = dayOf(state.selected).items.filter(i => i.w === OTHER).map(i => i.exId);   // added on their own (a workout's don't count)
+  const onDay = dayOf(state.selected).workouts.map(w => w.id);
 
   if (mode === 'workouts') {
     const list = data.workouts.slice().sort(byName);
     results.innerHTML = `<div class="group">${list.length
-      ? list.map(w => cell({ attrs: `data-w="${w.id}"`, main: esc(w.name), sub: `${plural(w.items.length, 'exercise')} · ${plural(w.items.reduce((a, i) => a + i.sets, 0), 'set')}`, chev: false })).join('')
+      ? list.map(w => onDay.includes(w.id)
+        ? `<button class="cell" disabled><span class="main"><div>${esc(w.name)}</div><div class="sub">${plural(w.items.length, 'exercise')} · ${plural(w.items.reduce((a, i) => a + i.sets, 0), 'set')}</div></span><span class="detail" style="color:var(--tint)" aria-label="On this day">${ICON_CHECK}</span></button>`
+        : cell({ attrs: `data-w="${w.id}"`, main: esc(w.name), sub: `${plural(w.items.length, 'exercise')} · ${plural(w.items.reduce((a, i) => a + i.sets, 0), 'set')}`, chev: false })).join('')
       : '<div class="empty">No workouts yet. Make one in the Workouts tab.</div>'}</div>`;
     results.querySelectorAll('[data-w]').forEach(b => b.onclick = () => addWorkoutToDay(b.dataset.w));
     return;
@@ -1595,28 +1934,19 @@ function renderPicker() {
         ? `<button class="cell" disabled><span class="main">${esc(e.name)}</span><span class="detail">Added</span></button>`
         : cell({ attrs: `data-id="${e.id}"`, main: esc(e.name), chev: false })).join('')}</div>` : ''}
       ${fromLib.length ? `<div class="section">From the database</div><div class="group">${fromLib.map(x => libRowHTML(x, 'day')).join('')}</div>` : ''}`;
-    results.querySelectorAll('[data-id]').forEach(b => b.onclick = () => addExerciseToDay(b.dataset.id, null));
+    results.querySelectorAll('[data-id]').forEach(b => b.onclick = () => addExerciseToDay(b.dataset.id));
     wireLibRows(results, 'day', draw);
     results.querySelector('[data-browse]').onclick = () => go('lib', { libBack: 'picker', libEdit: false, libFilter: { q: q.value.trim(), muscle: '', equip: '' } });
-    results.querySelector('[data-new]').onclick = () => openSheet({ type: 'exForm', exId: null, name: q.value.trim(), onSave: id => addExerciseToDay(id, null) });
+    results.querySelector('[data-new]').onclick = () => openSheet({ type: 'exForm', exId: null, name: q.value.trim(), onSave: id => addExerciseToDay(id) });
   };
   q.oninput = draw;
   draw();
 }
-// Makes a day real (stored). A planned day that hasn't been touched yet is filled in from the plan.
-function ensureDay(k) { return (data.days[k] = data.days[k] || virtualDay(k) || { items: [], workouts: [] }); }
-function addExerciseToDay(exId, sets) {
-  const day = ensureDay(state.selected);
-  if (!day.items.some(i => i.exId === exId)) day.items.push({ exId, sets: sets || data.settings.defaultSets });
-  save(); go('log', { logExId: exId });
-}
-function addWorkoutToDay(wId) {
-  const w = woById(wId); if (!w) return;
-  const day = ensureDay(state.selected);
-  w.items.forEach(it => { if (!day.items.some(i => i.exId === it.exId)) day.items.push({ exId: it.exId, sets: it.sets }); });
-  if (!day.workouts.some(x => x.id === w.id)) day.workouts.push({ id: w.id, name: w.name });
-  save(); go('day');
-}
+// Makes a day real (stored), with its exercises in groups. A planned day that hasn't been touched yet is filled in from the plan.
+function ensureDay(k) { return (data.days[k] = normalized(data.days[k] || virtualDay(k) || { items: [], workouts: [] })); }
+// A single exercise opens right away; a workout stays on the day
+function addExerciseToDay(exId) { addExercise(exId, state.selected); save(); go('log', { logExId: exId, logG: OTHER }); }
+function addWorkoutToDay(wId) { addWorkout(wId, state.selected); save(); go('day'); }
 
 /* ================= TODAY: calendar ================= */
 function renderCalendar() {
@@ -1862,9 +2192,12 @@ function renderExerciseDetail() {
 //  • Rest days pass with time. A planned workout you don't do waits for you (everything after it moves along).
 //  • Training the workout that's due moves the plan on. Training a different plan workout (e.g. on a rest day) does that
 //    one early: its next turn is skipped, so the rest of the week stays the same.
-//  • "Move back a day" stores an extra rest day ({ rest: true, absorb }) where absorb says how far the change reaches:
-//    'next' = the next rest day is used up, 'round' = the round's (week's) last rest day is used up, none = from now on.
-//  • "Do it today" on a rest day stores today's copy of the next workout ({ pinned: true }).
+//  • Moving a workout (Move, v0.33, like β) moves only that workout: its day keeps the plan's place ({ pinned, away }),
+//    the day it lands on gets it as `moved` (not doing the plan early). See "days hold workouts".
+//  • Days moved the old way (before v0.33, and by older copies of this app) are still read correctly: "Move back a day"
+//    stored an extra rest day ({ rest: true, absorb }) where absorb says how far the change reached ('next' = the next rest
+//    day is used up, 'round' = the round's last rest day is used up, none = from then on); "Do it today" on a rest day
+//    stored today's copy of the next workout ({ pinned: true }).
 // Planned days are read from the schedule until you touch them; then the day keeps its own copy.
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 const planById = id => data.plans.find(p => p.id === id);
@@ -1994,78 +2327,49 @@ function purgeStalePlanDays() {
 function virtualDay(k) {
   const pd = planDayFor(k);
   if (!pd || !pd.workout) return null;
-  return { items: pd.workout.items.filter(i => exById(i.exId)).map(i => ({ exId: i.exId, sets: i.sets })),
+  return { items: pd.workout.items.filter(i => exById(i.exId)).map(i => ({ exId: i.exId, sets: i.sets, w: pd.workout.id })),
            workouts: [{ id: pd.workout.id, name: pd.workout.name }], plan: { id: pd.plan.id, index: pd.index } };
 }
 const planDayLabel = (plan, i) => { const w = woById(plan.days[i].workoutId); return w ? w.name : 'Rest'; };
 const planSummary = p => `${p.days.length}-day rotation · ${plural(p.days.filter(d => woById(d.workoutId)).length, 'workout')} · ${p.weeks ? plural(p.weeks, 'week') : 'ongoing'}`;
-// Where a plan workout lands from a date on (for feedback after moving things)
-function whereIs(index, from) {
-  const sc = planSchedule();
-  return Object.keys(sc.map).sort().find(k => k >= from && sc.map[k].index === index) || null;
+/* Sheet: move one workout to another day (β's MoveSheet): months to scroll through (a ring = something planned, a dot =
+   trained, the day it's on in blue); tap a day and the workout goes there, next to whatever that day already has. */
+// One month as a card: its name, weekday letters and the days (shared shape with β's MonthGrid)
+function monthGridHTML(m, cellHTML) {
+  const lead = (m.getDay() - data.settings.weekStart + 7) % 7, count = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span></span>');
+  for (let i = 0; i < count; i++) cells.push(cellHTML(dk(new Date(m.getFullYear(), m.getMonth(), i + 1))));
+  return `<div class="mgrid" data-m="${dk(m)}"><div class="mg-title">${monthName(m)} ${m.getFullYear()}</div>
+    <div class="cal-card"><div class="cal-head">${wd().map(w => `<div>${w}</div>`).join('')}</div><div class="cal mg-days">${cells.join('')}</div></div></div>`;
 }
-// Move a planned workout back a day: an extra rest day there, and how far the change reaches
-function moveBack(k, absorb) {
-  const pd = planDayFor(k);
-  data.days[k] = { items: [], workouts: [], rest: true };
-  if (absorb) data.days[k].absorb = absorb;
-  save();
-  if (pd && pd.workout) { const to = whereIs(pd.index, k); if (to) toast(`<span class="tic" style="background:var(--tint-soft);color:var(--tint)">${svg('<path d="M4 12h13M13 7l5 5-5 5"/>', 18, 2.2)}</span><span>${esc(pd.workout.name)} moves to ${to === dk(addDays(parse(k), 1)) && k === todayKey() ? 'tomorrow' : fmtShort(to)}<small>${absorb ? 'Then your plan is back on track' : 'Everything after it moves a day too'}</small></span>`); }
-}
-function unrest(k) {
-  const d = data.days[k];
-  if (d && d.rest && !d.items.length && !hasSets(k)) delete data.days[k];
-  save();
-}
-// On a rest day: do the next workout today (the rest days it jumped over come after it)
-function pinToday() {
-  const nx = upNext(); const tk = todayKey(); if (!nx || nx.k === tk) return;
-  const sc = planSchedule();
-  data.days[tk] = { items: nx.workout.items.filter(i => exById(i.exId)).map(i => ({ exId: i.exId, sets: i.sets })),
-                    workouts: [{ id: nx.workout.id, name: nx.workout.name }], plan: { id: sc.plan.id, index: nx.index }, pinned: true };
-  state.selected = tk; state.weekStart = startOfWeek(new Date());
-  save(); haptic('impact');
-  go('day');
-  toast(`<span class="tic" style="background:var(--tint-soft);color:var(--tint)">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.4)}</span><span>${esc(nx.workout.name)} is on today<small>The rest of your plan stays the same</small></span>`);
-}
-const unpin = k => { const d = data.days[k]; if (d && d.pinned && !hasSets(k) && !d.session) delete data.days[k]; save(); };
-
-/* Sheet: move a planned workout back a day, with a preview of each choice */
-const dayLabelFor = k => { const st = data.days[k], pd = planDayFor(k);
-  return st && st.items.length && !st.rest && !st.plan ? (st.workouts.length ? st.workouts.map(w => w.name).join(' + ') : 'Custom') : pd && pd.workout ? pd.workout.name : 'Rest'; };
-function previewDays(from, absorb, n = 7) {
-  const saved = data.days[from];
-  data.days[from] = { items: [], workouts: [], rest: true };
-  if (absorb) data.days[from].absorb = absorb;
-  schedCache = null; sigMemo = null;
-  const out = Array.from({ length: n }, (_, i) => { const k = dk(addDays(parse(from), i)); return { k, name: dayLabelFor(k) }; });
-  if (saved) data.days[from] = saved; else delete data.days[from];
-  schedCache = null; sigMemo = null;
-  return out;
-}
-function sheetMoveBack(el) {
-  const s = state.sheet, k = s.k, pd = planDayFor(k);
-  if (!pd || !pd.workout) { closeSheet(); return; }
-  const base = Array.from({ length: 7 }, (_, i) => dayLabelFor(dk(addDays(parse(k), i))));
-  const week = pd.plan.days.length === 7;
-  const opts = [
-    { v: 'next', t: 'Just this workout', d: 'It takes the next rest day. Everything after that stays the same.' },
-    { v: 'round', t: week ? 'The rest of the week' : 'The rest of this round', d: `Everything moves a day later and the ${week ? "week's" : "round's"} last rest day is dropped.` },
-    { v: '', t: 'Everything from here', d: 'The whole plan moves a day later, from now on.' },
-  ].map(o => ({ ...o, days: previewDays(k, o.v) }));
-  // A choice that comes out exactly the same as an earlier one isn't shown
-  const seen = new Set(), shown = opts.filter(o => { const key = o.days.map(d => d.name).join('|') + (o.v ? '' : '*'); if (seen.has(key)) return false; seen.add(key); return true; });
-  if (s.pick === undefined || !shown.some(o => o.v === s.pick)) s.pick = shown[0].v;
-  const chip = (d, i) => `<span class="pv ${d.name !== base[i] ? 'chg' : ''} ${d.name === 'Rest' ? 'rest' : ''}"><b>${parse(d.k).toLocaleDateString('en-GB', { weekday: 'short' })}</b>${esc(d.name)}</span>`;
-  el.innerHTML = sheetOpen('Move back a day', `${closeBtn('sCancel')}<b>Move ${esc(pd.workout.name)}</b><span></span>`, `
-    <div class="finish-sub" style="margin:0 8px 12px">${k === todayKey() ? 'Today' : fmtLong(k)} becomes a rest day and ${esc(pd.workout.name)} moves back a day. How far should the change reach?</div>
-    ${shown.map(o => `<button class="mv-opt ${s.pick === o.v ? 'on' : ''}" data-pick="${o.v}">
-      <span class="mv-radio"></span><span class="mv-body"><b>${o.t}</b><span class="mv-d">${o.d}</span>
-      <span class="pv-row">${o.days.map(chip).join('')}</span></span></button>`).join('')}
-    <button class="primary" id="sGo">Move</button>`);
+function sheetMove(el) {
+  const { k, g } = state.sheet;
+  const gr = groups(k).find(x => x.id === g);
+  if (!gr || !canMove(k, g)) { closeSheet(); return; }
+  const logged = loggedDays(), tk = todayKey(), d0 = parse(k);
+  // The month of the day it's on, a month before and six after
+  const months = Array.from({ length: 8 }, (_, i) => new Date(d0.getFullYear(), d0.getMonth() + i - 1, 1));
+  const cell = k2 => {
+    const trained = logged.has(k2), planned = !trained && dayOf(k2).items.length > 0, here = k2 === k;
+    return `<button class="${[k2 === tk && 'today', here && 'sel here'].filter(Boolean).join(' ')}" data-mk="${k2}" ${here ? 'disabled' : ''}
+      aria-label="${fmtLong(k2)}${k2 === tk ? ', today' : ''}${here ? ', where it is now' : trained ? ', trained' : planned ? ', has a workout' : ''}"><span class="num">${parse(k2).getDate()}</span><span class="dot ${trained ? 'on' : planned ? 'plan' : ''}"></span></button>`;
+  };
+  el.innerHTML = sheetOpen(`Move ${gr.name}`, `${closeBtn('sCancel')}<b>Move ${esc(gr.name)}</b><span></span>`, `
+    <div class="finish-sub mv-hint">Tap the day ${esc(gr.name)} should move to.</div>
+    <div class="mgrids">${months.map(m => monthGridHTML(m, cell)).join('')}</div>`);
+  const sh = el.querySelector('.sheet');
+  sh.classList.add('tall');
+  // Opens on the month of the day it's on
+  const start = el.querySelector(`.mgrid[data-m="${dk(new Date(d0.getFullYear(), d0.getMonth(), 1))}"]`);
+  if (start && !sh.classList.contains('still')) sh.scrollTop = start.offsetTop - el.querySelector('.sheet-head').offsetHeight - el.querySelector('.mv-hint').offsetHeight - 6;
   $('sCancel').onclick = () => closeSheet();
-  el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { if (s.pick !== b.dataset.pick) haptic(); s.pick = b.dataset.pick; renderSheet(); });
-  $('sGo').onclick = () => { const pick = s.pick; haptic('impact'); closeSheet(); moveBack(k, pick || undefined); render(); };
+  el.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => {
+    const to = b.dataset.mk; if (to === k) return;
+    closeSheet();
+    moveGroup(g, k, to);
+    save(); render();
+  });
 }
 
 function renderPlanList() {
@@ -2109,7 +2413,7 @@ function renderPlanView() {
         return cell({ attrs: `data-goday="${k}"`, main: `${k === tk ? 'Today' : k === dk(addDays(parse(tk), 1)) ? 'Tomorrow' : fmtShort(k)}`,
           detail: `<span style="color:${d.items.length ? 'var(--label)' : 'var(--label2)'}">${label}${done ? ' ✓' : ''}</span>` });
       }).join('')}</div>
-      <div class="footnote">Missed a workout? It waits for you and the rest moves along. Can't make a day? Open it in Today and tap “Move back a day” to choose how far the change reaches. On a rest day you can do your next workout early.</div>
+      <div class="footnote">Missed a workout? It waits for you and the rest moves along. Can't make a day? Open it in Today and tap Move on the workout: only that workout moves, the rest of the plan stays where it is.</div>
       <div class="group" style="margin-top:24px"><button class="cell destructive ${pend === 'endP' ? 'confirm' : ''}" id="endP">${pend === 'endP' ? 'Tap again to end this plan' : 'End plan'}</button></div>`
     : `<button class="primary" id="startP" ${p.days.length ? '' : 'disabled'}>Start plan</button>`}`;
   $('back').onclick = () => go('wList');
@@ -2595,7 +2899,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.32';
+const APP_VERSION = '0.33';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -3538,7 +3842,7 @@ const LIB_RULES_HELP = `<div class="err">The shared database needs updated Fireb
 // Rows for database results. mode 'day' = adding to the selected day's workout.
 function libRowHTML(x, mode) {
   const mine = mineFor(x);
-  const added = mode === 'day' ? (mine && dayOf(state.selected).items.some(i => i.exId === mine.id)) : !!mine;
+  const added = mode === 'day' ? (mine && dayOf(state.selected).items.some(i => i.exId === mine.id && i.w === OTHER)) : !!mine;
   const armed = state.pending === 'libdel:' + x.id;
   const lead = state.libEdit && canDeleteLib(x) ? `<span class="del-dot" data-libdel="${x.id}" role="button" aria-label="Remove ${esc(x.name)} from the database">−</span>` : '';
   return `<button class="cell ${armed ? 'armed' : ''}" data-lib="${x.id}">${lead}<span class="main"><div>${armed ? 'Tap − again to remove' : esc(x.name)}</div><div class="sub">${libSub(x)}</div></span>
@@ -3554,7 +3858,7 @@ function wireLibRows(root, mode, after) {
   root.querySelectorAll('[data-lib]').forEach(b => b.onclick = () => {
     const x = libById(b.dataset.lib); if (!x || state.libEdit) return;
     const id = addFromLib(x);
-    if (mode === 'day') return addExerciseToDay(id, null);
+    if (mode === 'day') return addExerciseToDay(id);
     after();
   });
 }
@@ -3591,7 +3895,7 @@ function renderLibrary() {
   $('back').onclick = () => { state.libEdit = false; go(backOf('lib')); };
   if ($('libEdit')) $('libEdit').onclick = () => { state.libEdit = !state.libEdit; state.pending = null; render(); };
   $('libNew').onclick = () => openSheet({ type: 'exForm', exId: null, name: f.q.trim(), muscle: f.muscle, equip: f.equip,
-    onSave: id => mode === 'day' ? addExerciseToDay(id, null) : go('eDetail', { detailExId: id, stat: 'e1rm' }) });
+    onSave: id => mode === 'day' ? addExerciseToDay(id) : go('eDetail', { detailExId: id, stat: 'e1rm' }) });
 }
 
 // A friend's exercise: same graph and history as your own, read-only
@@ -3831,7 +4135,7 @@ function renderSheet() {
   pullSync();
   el.dataset.type = state.sheet.type;
   ({ exForm: sheetExForm, addToWorkout: sheetAddToWorkout, setCount: sheetSetCount, duration: sheetDuration, signin: sheetSignin,
-     note: sheetNote, planDay: sheetPlanDay, planStart: sheetPlanStart, moveBack: sheetMoveBack, sendTo: sheetSendTo, sendPick: sheetSendPick, gift: sheetGift, signout: sheetSignOut, deleteAccount: sheetDeleteAccount,
+     note: sheetNote, planDay: sheetPlanDay, planStart: sheetPlanStart, move: sheetMove, sendTo: sheetSendTo, sendPick: sheetSendPick, gift: sheetGift, signout: sheetSignOut, deleteAccount: sheetDeleteAccount,
      addFriend: sheetAddFriend, acceptFriend: sheetAcceptFriend })[state.sheet.type](el);
   if (prev) {
     const sh = el.querySelector('.sheet'), bd = el.querySelector('.backdrop');
@@ -4026,16 +4330,22 @@ if (/^#add-/i.test(location.hash)) {
 // so it doesn't stay "In progress" forever. One that's still active (a set or a start in the last 3 hours, e.g. training
 // past midnight) is left running.
 const ACTIVE_MS = 3 * 3600e3;
-const lastActivity = k => { const s = dayOf(k).session; let t = s ? s.start : 0; for (const x of setsOn(k)) if (x.ts > t) t = x.ts; return t; };
-const stillActive = k => isRunning(k) && Date.now() - lastActivity(k) < ACTIVE_MS;
+// (β: a workout still active = running, with a set or its start in the last 3 hours)
+const stillActive = k => Object.keys(sessions(k)).some(g => { const s = sessions(k)[g]; return s.end == null && Math.max(lastSetTs(k, g) || 0, s.start) > Date.now() - ACTIVE_MS; });
+// Each workout on its own (β's closeStaleSessions): one left running closes at its last set, unless it was active lately
 function closeStaleSessions() {
-  const tk = todayKey(); let changed = false;
-  for (const k in data.days) {
-    const s = data.days[k].session;
-    if (!s || s.end || k >= tk || stillActive(k)) continue;
-    const ts = setsOn(k).map(x => x.ts);
-    if (ts.length) setSession(data.days[k], { start: s.start, end: Math.max(s.start + 60000, ...ts) }); else setSession(data.days[k], null);
-    changed = true;
+  const tk = todayKey(), now = Date.now(); let changed = false;
+  for (const k of Object.keys(data.days)) {
+    const d = data.days[k];
+    if (k >= tk || !d.session || d.session.end != null) continue;
+    const ss = sessions(k);
+    for (const g of Object.keys(ss)) {
+      const s = ss[g]; if (s.end != null) continue;
+      const last = lastSetTs(k, g);
+      if (Math.max(last || 0, s.start) > now - ACTIVE_MS) continue;
+      setSession(k, g, { start: s.start, end: Math.max(last != null ? last : s.start, s.start) });
+      clearPause(k, g); changed = true;
+    }
   }
   if (changed) save();
   return changed;
@@ -4057,6 +4367,9 @@ function checkNewDay() {
   } else if (!heldDay) return;
   if (closeStaleSessions()) redraw = true;
   if (rest && rest.date !== tk && !stillActive(rest.date)) stopRest();
+  // Pauses of earlier days' workouts that are no longer running are forgotten
+  const kept = Object.fromEntries(Object.entries(pausedAt).filter(([key]) => { const i = key.indexOf('|'), k = key.slice(0, i); return k >= tk || isRunning(k, key.slice(i + 1)); }));
+  if (Object.keys(kept).length !== Object.keys(pausedAt).length) { pausedAt = kept; savePaused(); }
   if (heldDay && !stillActive(heldDay)) {
     if (state.selected === heldDay) {
       state.selected = tk; state.weekStart = startOfWeek(new Date()); redraw = true;

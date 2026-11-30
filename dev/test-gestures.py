@@ -39,7 +39,7 @@ async def main():
         await drag(cdp, 40, 190, 330, 195, steps=10); await W(800)
         print('swipe back ->', await pg.evaluate("state.logExId"))
         # 4. pull down a sheet closes it
-        await pg.evaluate("go('day'); openSheet({type:'moveBack', k: dk(addDays(new Date(),1))})"); await W(700)
+        await pg.evaluate("go('day'); openSheet({type:'duration', k: todayKey(), g: dayOf(todayKey()).items[0].w})"); await W(700)
         box = await pg.evaluate("(()=>{const r=document.querySelector('#sheet .sheet').getBoundingClientRect(); return [r.left+r.width/2, r.top+30]})()")
         await drag(cdp, box[0], box[1], box[0], box[1] + 400); await W(700)
         print('pull down sheet ->', await pg.evaluate("state.sheet && state.sheet.type"))

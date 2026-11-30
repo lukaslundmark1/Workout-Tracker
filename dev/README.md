@@ -20,10 +20,12 @@ Set `window.__failCommit = true` to make batch writes fail like a rules rejectio
   Only expected line: `log redirected to day`.
 - `scan.js`: `node dev/scan.js` (needs `npm i acorn acorn-walk`), lists identifiers used but never declared / declared but unused.
 - `screenshots.py <tag> light,dark`: screenshots of all main screens with realistic seeded data into `shots/`.
-- `test-shared.py [port]`: rules shared with Training β (PRs per set, suggestions, chips, moved plan workouts, per-workout
-  timers), using β's own test cases from `ios-native/TrainingTests`. Must say `N/N passed`.
+- `test-shared.py [port]`: rules shared with Training β (PRs per set, suggestions, chips, moved plan workouts, days that
+  hold workouts, Move, per-workout timers, pause, the summary), using β's own test cases from `ios-native/TrainingTests`
+  (LogicTests, DayGroupsTests, SessionTests). The page's clock is fixed to 2026-11-11 like β's tests. Must say `N/N passed`.
 - `test-send.py`: end-to-end sending/receiving of workouts and plans (mock server).
-- `test-schedule.py`: Upper/Lower plan scenarios for "Move back a day".
+- `test-schedule.py`: Upper/Lower plan scenarios for Move (v0.33), two workouts on a day, fold, Finish per workout and the
+  pausable timer, driven through the screens; prints each result with the expected one in brackets.
 - `test-numpad.py`: the number pad (typing, ±, Next, ticking, editing a done set, hardware keys).
 - `test-gestures.py [port]`: simulated finger drags: pull down to close a screen and a sheet, swipe exercises and days.
 - `test-motion.py [port]`: opening a screen still slides up after switching tabs; tapping inside an open sheet keeps it in place.
@@ -35,9 +37,11 @@ Set `window.__failCommit = true` to make batch writes fail like a rules rejectio
 - `profile.py "<setup js>" "<timed js>"`: CPU profile of one step with the same data (which functions take the time).
 - `difftest.py OLD_PORT NEW_PORT`: serve the previous version (`git show HEAD:app.js` etc. into a folder) on one port and
   the working copy on another; compares every screen's HTML, the plan schedule and day labels for 3 datasets.
-  Use it after any refactor that shouldn't change what the app shows.
+  Use it after any refactor that shouldn't change what the app shows. (Since v0.33 it moves workouts with `moveGroup`, so
+  both versions must be v0.33 or later.)
 - `fuzz-schedule.py OLD_PORT NEW_PORT [steps]`: hundreds of random plan moves/ticks/undos in both versions, comparing
-  the schedule after each step.
+  the schedule after each step. The moves are the old ways (Move back a day, Do it today, Undo…) written out as plain
+  data changes in the script, so days moved that way keep giving the same schedule in every version.
 
 ## Performance rules (v0.26)
 - Look sets up through the index (`setsOf`, `setsOn`, `hasSets`, `exSets`, `exDates`, `prevDateOf`), never by

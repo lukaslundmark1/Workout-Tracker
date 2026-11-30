@@ -263,6 +263,43 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Web app: days hold workouts, Move, the pausable timer (v0.33, 2026-12-01, Lukas)
+Step 3 of `docs/WEB-HANDOFF.md`. Lukas said yes (2026-12-01) to doing it **exactly like β**: "Can't make it today", "Move
+back a day", "Undo move", "Do X today" and "Do it today" are gone from the web. Ported line by line from β's
+`Model/Groups.swift`, `Sessions.swift`, `summary` (Library.swift) and the Today/Log UI; see "Fully native app: days hold
+workouts, Move replaces Move back" and "Finish per workout" for the why.
+- **Model** (app.js → "days hold workouts" and the session section): `normalized`, `groups`, `groupOf`, `gSets(exId, k, g)`
+  (β's `setsOf(ex, k, g)`; the web's `setsOf` keeps its third parameter for the set index), `groupSets`, `logStart`,
+  `addExercise`, `addWorkout`, `removeExercise`, `reorderExercises`, `clearEmptyDay` (β's: an emptied planned day is pinned
+  with `away: ""`, nothing else moves), `canMove`, `moveGroup`, `dayLabel`; `sessions`, `span`, `setSession(k, g, s)` (replaces
+  v0.31's `setSession(d, next)`), `isFinished/isRunning(k, g?)`, `canFinish`, `setsLeft(k, g?)`, `dayDuration`, `lastSetTs`,
+  pause (`tapTimer`, `elapsed`, `clock`, `tt.paused` in localStorage, this device only), `summary(k, g?)`, `untickedSets(k, g)`,
+  and `toggleSet` (the tick, taken out of the screen code so β's tests can run it). `closeStaleSessions` is β's (per workout,
+  ends at the last set, no longer deletes an empty timer).
+- **`dayOf` and `ensureDay` return the day normalized** (every item has `w`, items in workout order). `dayOf` returns the
+  stored object when it already is, otherwise a copy, so reading never changes what's stored; `ensureDay` stores it.
+  New sets get `w`; planned (virtual) days get `w`; drafts are keyed `exId|day|group`; the exercise screen pages through
+  the day's items (`state.logG` says which workout, the pad remembers it).
+- **Today:** one section per workout (fold arrow, name, "In progress" / "Finished in 42 min" / folded "4 exercises · 3 of 12
+  sets", a glass "Move" capsule while nothing in it is logged, its own done-gradient bar, rows, then "Finish Pull" or
+  "Workout summary"). Folding is a CSS grid-rows transition, no redraw; folded state is for this visit only (like β).
+  Reorder within a workout: ≡ drags at once, or press and hold a row 0.3 s (touch events like pull-to-close; mouse
+  for desktop); a drag holds the day swipe still and swallows the tap that ends it.
+- **Move sheet:** "Move Pull", the hint stays under the title, 8 months (one before → six after) opening on the workout's
+  month; ring = planned, dot = trained, its day in a blue pill. Toast "Pull moved to tomorrow".
+- **Exercise screen:** "Exercise 2 of 8 · Legs" (and "Thu 29 Oct · " on other days, as β); the timer is the page's workout's:
+  Start → running (tap: pause, orange ⏸ and the time frozen; tap: carry on, the pause doesn't count) → "✓ 42 min" (tap:
+  Duration). Only Finish ends a workout. "Finish Legs" on that workout's last page or when its sets are all done.
+- **Finish/Duration sheet** works per workout (title "Finish Pull", counts that workout's sets, ends at the pause if paused);
+  its look is step 4. Picker: a workout already on the day is ticked and greyed; "Added" means in Other exercises.
+- The plan view's footnote now says to use Move. β's `PlanViews.swift` still has the old "Move back a day" sentence (left
+  as is: no changes in `ios-native/` during web work).
+- Backups: neither app's backup import keeps `w`/`moved`/`away`/`sessions`/`v` (both sanitizers drop them, so the apps
+  agree); own cloud sync keeps everything.
+- Checked: β's DayGroupsTests and SessionTests in `dev/test-shared.py` (106/106), 600 random plan steps against v0.32
+  (identical schedules, using the old move ways as data changes), the crawl, every scenario test (test-schedule rewritten
+  for Move), perf unchanged, screenshots light and dark.
+
 ## Web app: the "Scoreboard that plays" look (v0.32, 2026-11-30)
 Step 2 of `docs/WEB-HANDOFF.md`, ported from β's `Theme.swift` (`Grad`, `NumText`, `Burst`), `SetRow.swift`, `LandIn` and
 `SummaryView.swift`. CSS only plus three small helpers; no data or rule changes.
@@ -354,7 +391,7 @@ in small releases he tries first. The full difference list and the order he agre
 
 ## Finishing a workout (v0.14 → v0.18)
 - Only ticked sets are logged. There's no end-of-workout page.
-- The timer and Finish belong to today only. The first set ticked today starts the timer. A workout left running on an earlier day is closed automatically at its last logged set.
+- The timer and Finish belong to today only. The first set ticked today starts the timer. A workout left running on an earlier day is closed automatically at its last logged set. *(Since v0.33: per workout, and tapping the timer pauses it; see "Web app: days hold workouts, Move, the pausable timer".)*
 - **Finish sheet:** "N sets logged · M not ticked", a switch "Log the M unticked sets as shown", and duration wheels.
 - **Workout summary** after Finish: stats, PRs, and each exercise's best set with ▲/▼ % compared with last time.
 - Tapping the finished timer opens a Duration sheet with **Resume workout** (today only).
@@ -372,14 +409,16 @@ in small releases he tries first. The full difference list and the order he agre
   - **A missed workout waits for you.**
   - Training the due workout moves the plan on.
   - Training a different plan workout does it early, and its next turn is skipped.
-- **"Can't make it today" / "Move back a day"** opens a sheet with up to 3 choices, each with a 7-day preview:
+- *(Until v0.33; since then Move, per workout, like β: see "Web app: days hold workouts, Move, the pausable timer". Days
+  moved this old way still read the same.)* **"Can't make it today" / "Move back a day"** opened a sheet with up to 3 choices, each with a 7-day preview:
   - **Just this workout**
   - **The rest of the week/round**
   - **Everything from here**
 
   Stored as `{rest: true, absorb: 'next' | 'round' | undefined}`. "Undo move" removes it.
 - On a rest day: **"Do <next workout> today"** (stored as a `pinned` copy), with "Undo".
-- Removing all exercises from today's or a future planned day yourself counts as moving it back with 'next'.
+- Removing all exercises from today's or a future planned day yourself: until v0.33 it counted as moving it back with
+  'next'; since v0.33 (β's rule) the day is skipped (pinned, `away: ""`) and nothing else moves.
 - Plan screen: the rotation with **Up next**, **Coming up** (next 10 days), and End plan. In the calendar and week strip, a ring = planned and a dot = trained.
 
 ## Exercise database (v0.17)
