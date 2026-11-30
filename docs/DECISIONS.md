@@ -263,6 +263,23 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Web app: the "Scoreboard that plays" look (v0.32, 2026-11-30)
+Step 2 of `docs/WEB-HANDOFF.md`, ported from β's `Theme.swift` (`Grad`, `NumText`, `Burst`), `SetRow.swift`, `LandIn` and
+`SummaryView.swift`. CSS only plus three small helpers; no data or rule changes.
+- **Gradients as CSS tokens** (`--grad-done`, `--grad-pr`, `--grad-chip`, `--grad-action`, with β's light-mode variants that
+  stay readable on white). Chips and the Today PR sticker use `--grad-chip`; Finish buttons (`.go-finish`, not `.finish`, which
+  is an old class) use blue → indigo; Today's day bar is the done gradient with a glow (it becomes per workout in step 3).
+- **Numbers:** heavy SF Rounded (800) everywhere numbers show. `numText(text, cls)` is β's `NumText`: digits bold, "×" grey,
+  words smaller and grey; used on Today rows (done gradient when all sets are in), Last time, summary rows and PR values,
+  History sets. Set boxes are 46 px with 24 px digits like β.
+- **Set boxes:** done = green tint, digits in the label colour; PR = orange tint and PR-gradient digits. The fields stay
+  readonly `<input>`s: the gradient is a two-layer background (`background-clip: text, padding-box`), checked in WebKit.
+- **Moments (one-shot, off with Reduce Motion):** `burstHTML()` on a tick (8 green/mint streaks; a PR gets 10 bigger orange
+  ones) and on the summary check (14, as it lands); digits roll up on a tick (reps 0.05 s after weight); Last time and the set
+  rows land one by one when an exercise is opened (not when swiping between exercises or coming back from History); the
+  toast icon hops once.
+- **Summary:** check in the done gradient with a glow and a springy pop, kg lifted in the done gradient, "=" instead of "Same".
+
 ## Web app: shared rules like β, native shell retired (v0.31, 2026-11-30, Lukas)
 Lukas: β is now his main app and the reference; the web app should look, feel and behave as close to it as the web allows,
 in small releases he tries first. The full difference list and the order he agreed to are in `docs/WEB-HANDOFF.md`. Step 1:

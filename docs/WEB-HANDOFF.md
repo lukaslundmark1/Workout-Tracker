@@ -21,18 +21,15 @@ His rules for this work:
 - Replies: technical is fine, but high level and short: what changed, the approach, assumptions/trade-offs, what he needs to do.
 
 ## Where it stands
-- **Step 1 = v0.31, built and tested here.** At the end of the session it was **not committed or pushed** unless Lukas said so
-  after trying it: check `git status` / `git log` first. If it's still uncommitted, ask him whether he tried it and whether to
-  commit and push (commit message style: `v0.31: <what>` + bullets).
-- What v0.31 did: DECISIONS → "Web app: shared rules like β, native shell retired (v0.31)". In short: PRs per set with chips
-  and the trophy (no pop-up), the PR sticker on Today, the summary's per-set PR lines, last week's values first, the pad closing
-  after the last set, the web reading β's moved workouts and per-workout timers correctly, `native/` and the `NATIVE` code gone,
-  `build.py` fixed for Python 3.9, `dev/test-shared.py` added.
+- **Step 1 = v0.31** is committed and live.
+- **Step 2 = v0.32 ("Scoreboard that plays") is built and tested here** (DECISIONS → "Web app: the Scoreboard that plays
+  look (v0.32)"). At the end of that session it was **not committed or pushed** unless Lukas said so after trying it: check
+  `git status` / `git log` first, and if it's still uncommitted ask him whether he tried it and whether to commit and push.
 - After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
 
 ## What's left, in the order Lukas agreed (one release each)
 
-### Step 2 · v0.32: the "Scoreboard that plays" look
+### ✅ Step 2 · v0.32: the "Scoreboard that plays" look (done, see DECISIONS)
 β reference: `UI/Theme.swift` (`Font.num`, `numFont`, `NumText`, `Grad`, `Burst`, `BounceOnce`, `Motion`), `UI/Log/SetRow.swift`
 (tints, roll, PR chip), `UI/Log/LogView.swift` (`LandIn`), `UI/Today/DayExerciseList.swift` (`PRSticker`, `WorkoutBar`),
 `UI/Summary/SummaryView.swift`. Rules from β's HANDOFF → "Look": flourish only in moments, one-shot animations, always a
@@ -100,7 +97,9 @@ workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausab
 - **History → day:** a day card in History opens that day's exercise screen on top (› on each card; friends' history isn't
   tappable); past days show "Thu 29 Oct · Exercise 1 of 4". **Summary → History:** tapping an exercise in the summary opens its
   History on top (closing returns to the summary).
-- Number pad: pull it down to close (> 70 pt or a flick), it keeps its contents while sliding away. An empty field flashes red
+- Number pad: pull it down to close (> 70 pt or a flick), it keeps its contents while sliding away.
+  **Bug Lukas reported on v0.32:** today a downward swipe on the pad also drags the whole exercise page down (pull-to-close,
+  `pullToClose()` in app.js, starts on the pad too). A swipe that starts on `#numpad` must move only the pad, never the page. An empty field flashes red
   for 0.55 s when you tick it.
 - Deletes (workout, plan, end plan, remove friend, delete account) ask with an iOS-style action sheet instead of "tap again".
   The red trash on Today rows keeps "Delete" on the first tap (Lukas chose that in β).

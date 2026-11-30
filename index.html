@@ -19,6 +19,11 @@
     --bg: #f2f2f7; --card: #fff; --card2: #f2f2f7; --label: #000; --label2: rgba(60,60,67,.6); --label3: rgba(60,60,67,.3);
     --sep: rgba(60,60,67,.15); --fill: rgba(118,118,128,.12); --fill2: rgba(118,118,128,.2); --pressed: rgba(0,0,0,.05);
     --tint: #007aff; --tint-soft: rgba(0,122,255,.12); --red: #ff3b30; --red-soft: rgba(255,59,48,.12); --green: #34c759; --green-soft: rgba(52,199,89,.12); --pr: #e87400;
+    /* "Scoreboard that plays" (v0.32, like Training β's Grad): done green → mint (deeper green → teal on white),
+       PR yellow → orange (orange → deep orange on white), chips flat yellow → orange, Finish blue → indigo */
+    --done-a: #1f9947; --done-b: #008787; --pr-a: #ff9500; --pr-b: #db5c00; --chip-a: #ffcc00; --chip-b: #ff9500; --mint: #00c7be; --indigo: #5856d6; --orange: #ff9500;
+    --grad-done: linear-gradient(90deg, var(--done-a), var(--done-b)); --grad-pr: linear-gradient(180deg, var(--pr-a), var(--pr-b));
+    --grad-chip: linear-gradient(90deg, var(--chip-a), var(--chip-b)); --grad-action: linear-gradient(90deg, var(--tint), var(--indigo));
     --spring: cubic-bezier(.32,.72,0,1);      /* iOS sheet / navigation curve */
     --bounce: cubic-bezier(.34,1.56,.64,1);   /* small controls springing back */
     --bounce-soft: cubic-bezier(.3,1.25,.5,1);
@@ -44,6 +49,7 @@
       --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --label: #fff; --label2: rgba(235,235,245,.6); --label3: rgba(235,235,245,.3);
       --sep: rgba(84,84,88,.55); --fill: rgba(118,118,128,.24); --fill2: rgba(118,118,128,.32); --pressed: rgba(255,255,255,.06);
       --tint: #0a84ff; --tint-soft: rgba(10,132,255,.2); --red: #ff453a; --red-soft: rgba(255,69,58,.2); --green: #30d158; --green-soft: rgba(48,209,88,.16); --pr: #ff9f0a;
+      --done-a: #30d158; --done-b: #63e6e2; --pr-a: #ffd60a; --pr-b: #ff9f0a; --chip-a: #ffd60a; --chip-b: #ff9f0a; --mint: #63e6e2; --indigo: #5e5ce6; --orange: #ff9f0a;
       --seg-on: #636366; --fill-faint: rgba(118,118,128,.12); --grid: rgba(235,235,245,.12);
       --glass: rgba(37,37,40,.68); --glass-edge: rgba(255,255,255,.12); --glass-solid: #19191b;
       --glass-shadow: 0 10px 30px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3);
@@ -54,6 +60,7 @@
       --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --label: #fff; --label2: rgba(235,235,245,.6); --label3: rgba(235,235,245,.3);
       --sep: rgba(84,84,88,.55); --fill: rgba(118,118,128,.24); --fill2: rgba(118,118,128,.32); --pressed: rgba(255,255,255,.06);
       --tint: #0a84ff; --tint-soft: rgba(10,132,255,.2); --red: #ff453a; --red-soft: rgba(255,69,58,.2); --green: #30d158; --green-soft: rgba(48,209,88,.16); --pr: #ff9f0a;
+      --done-a: #30d158; --done-b: #63e6e2; --pr-a: #ffd60a; --pr-b: #ff9f0a; --chip-a: #ffd60a; --chip-b: #ff9f0a; --mint: #63e6e2; --indigo: #5e5ce6; --orange: #ff9f0a;
       --seg-on: #636366; --fill-faint: rgba(118,118,128,.12); --grid: rgba(235,235,245,.12);
       --glass: rgba(37,37,40,.68); --glass-edge: rgba(255,255,255,.12); --glass-solid: #19191b;
       --glass-shadow: 0 10px 30px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3);
@@ -192,13 +199,14 @@
   .sets-head span:nth-child(2), .sets-head span:nth-child(3) { text-align: center; }
   .setrow { min-height: 60px; position: relative; transition: background .2s; }
   .setrow + .setrow::before { content: ""; position: absolute; top: 0; left: 18px; right: 18px; border-top: .5px solid var(--sep); }
-  .setrow .sn { font-family: var(--rounded); font-weight: 700; color: var(--label3); font-size: 17px; }
-  .setrow input { font-family: var(--rounded); width: 100%; height: 42px; border: 0; border-radius: 14px; background: var(--fill-faint); text-align: center; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--label3); outline: none; padding: 0 4px; transition: background .2s, color .2s; }
+  .setrow .sn { font-family: var(--rounded); font-weight: 800; color: var(--label3); font-size: 17px; font-variant-numeric: tabular-nums; }
+  .setrow input { font-family: var(--rounded); width: 100%; height: 46px; border: 0; border-radius: 14px; background-color: var(--fill-faint); text-align: center; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--label3); outline: none; padding: 0 4px; transition: background .2s, color .2s; }
+  .setrow input::placeholder { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 16px; font-weight: 500; color: var(--label3); }
   .setrow input:focus { box-shadow: 0 0 0 2px var(--tint) inset; color: var(--label); }
   .setrow input.bad { box-shadow: 0 0 0 2px var(--red) inset; }
   .setrow.done .sn { color: var(--label); }
-  .setrow.done input { color: var(--label); background: var(--fill); }
-  .check { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
+  .setrow.done input { color: var(--label); background-color: color-mix(in srgb, var(--green) 13%, transparent); }
+  .check { position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
   .check .ring { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--label3); display: flex; align-items: center; justify-content: center; transition: transform .45s var(--bounce), background .2s, border-color .2s; }
   .setrow.just .check .ring { animation: tickPop .55s var(--bounce); }
   .setrow.just .check .ring svg path { stroke-dasharray: 26; animation: tickDraw .32s .1s ease-out both; }
@@ -330,8 +338,10 @@
   @keyframes rowIn { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
   .setrow.unjust .check .ring { animation: untick .45s var(--bounce); }
   @keyframes untick { from { transform: scale(.7); background: var(--green); border-color: var(--green); } }
-  .setrow.just input { animation: doneIn .4s ease-out; }
-  @keyframes doneIn { from { color: var(--label3); } }
+  /* Ticked: the digits roll up into place, reps a beat after the weight (β SetRow) */
+  .setrow.just input { animation: rollUp .42s cubic-bezier(.3,1.25,.5,1) backwards; }
+  .setrow.just input.r { animation-delay: .05s; }
+  @keyframes rollUp { from { padding-top: 20px; } }
   .collapsing { transition: height .3s var(--ease-soft), opacity .22s ease, transform .3s var(--ease-soft); opacity: 0; transform: scale(.97); pointer-events: none; }
   .week-track.from-right, .cal.from-right { animation: farRight var(--dur-soft) var(--ease-soft); }
   .week-track.from-left, .cal.from-left { animation: farLeft var(--dur-soft) var(--ease-soft); }
@@ -509,14 +519,17 @@
   #toast .tic { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,159,10,.18); color: #ff9f0a; display: flex; align-items: center; justify-content: center; flex: none; }
   #toast small { display: block; font-size: 13px; font-weight: 500; color: var(--label2); }
   /* PRs per set (v0.31): the set's numbers turn orange and a chip says what improved; a trophy for a best ever */
-  .setrow.pr input, .setrow.pr.done input { color: var(--pr); }
+  /* v0.32: a PR set's box takes an orange tint and its digits the PR gradient (β's Grad.pr); not while the pad types into it */
+  .setrow.pr input:not(.active) { color: var(--pr); -webkit-text-fill-color: transparent; background-color: transparent;
+    background-image: var(--grad-pr), linear-gradient(color-mix(in srgb, var(--orange) 15%, transparent), color-mix(in srgb, var(--orange) 15%, transparent));
+    -webkit-background-clip: text, padding-box; background-clip: text, padding-box; }
   .pr-chip { position: absolute; left: 54px; top: -4px; z-index: 1; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: 10px;
-    background: linear-gradient(90deg, #ffd60a, #ff9f0a); color: #000; font-family: var(--rounded); font-size: 12px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+    background: var(--grad-chip); color: #000; font-family: var(--rounded); font-size: 12px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
     box-shadow: 0 1px 6px rgba(255,159,10,.4); white-space: nowrap; pointer-events: none; }
   .setrow.just .pr-chip { animation: chipIn .45s var(--bounce) both; }
   @keyframes chipIn { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
   .pr-sticker { display: inline-flex; align-items: center; gap: 2px; margin-left: 7px; padding: 1px 6px; border-radius: 9px; vertical-align: 1px;
-    background: linear-gradient(90deg, #ffd60a, #ff9f0a); color: #000; font-family: var(--rounded); font-size: 11px; font-weight: 800; line-height: 16px;
+    background: var(--grad-chip); color: #000; font-family: var(--rounded); font-size: 11px; font-weight: 800; line-height: 16px;
     box-shadow: 0 1px 4px rgba(255,159,10,.4); transform: rotate(-6deg); }
   .cell .detail.pr-val { color: var(--pr); font-weight: 600; }
   .pr-badge { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #ff9f0a; background: rgba(255,159,10,.15); border-radius: 8px; padding: 2px 6px; margin-left: 8px; }
@@ -710,6 +723,62 @@
   .setrow input.active { box-shadow: 0 0 0 2px var(--tint) inset; color: var(--label); background: var(--card); }
   .setrow input.active.fresh { background: var(--tint-soft); }
   .setrow input.bad { box-shadow: 0 0 0 2px var(--red) inset; }
+  /* ================= Scoreboard that plays (v0.32, like Training β) =================
+     Heavy rounded digits wherever numbers show; in running text the digits are bold and the words small and grey (numText()).
+     One-shot moments only, nothing with Reduce Motion. */
+  .nt { font-variant-numeric: tabular-nums; }
+  .nt .nd { font-family: var(--rounded); font-weight: 700; color: var(--label); }
+  .nt .nx { font-family: var(--rounded); font-weight: 700; color: var(--label2); }
+  .nt .nw { font-size: .87em; font-weight: 500; color: var(--label2); }
+  .nt.heavy .nd, .nt.heavy .nx { font-weight: 800; }
+  .nt.g-done .nd { background: var(--grad-done); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .nt.g-pr .nd { background: var(--grad-pr); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .lb-sets { font-size: 21px; }
+  .lb-sets.none { font-size: 17px; font-weight: 600; }
+  .cell .sub.nt { font-size: 15px; }
+  /* A ring of short streaks flying out from the middle: a tick (green), a PR (orange, bigger), the summary's check */
+  .burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; --from: 17px; --to: 27px; --len: 6px; --dur: .5s; }
+  .burst i { position: absolute; left: -1.3px; top: calc(var(--len) / -2); width: 2.6px; height: var(--len); border-radius: 2px; background: var(--green); opacity: 0;
+    animation: burst var(--dur) cubic-bezier(.25,.6,.35,1) forwards; }
+  .burst i:nth-child(even) { background: var(--mint); }
+  .burst.pr { --from: 18px; --to: 32px; --len: 8px; --dur: .6s; }
+  .burst.pr i { background: var(--orange); } .burst.pr i:nth-child(even) { background: #ffd60a; }
+  .burst.big { --from: 44px; --to: 70px; --len: 11px; --dur: .65s; }
+  .burst.big i { animation-delay: .45s; }   /* as the check reaches full size */
+  @keyframes burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(calc(-1 * var(--from))) scaleY(1); } 60% { opacity: 1; }
+    100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--to))) scaleY(.5); } }
+  /* Rows land one by one when an exercise opens (β LandIn) */
+  .land { animation: landIn .5s cubic-bezier(.3,1.15,.5,1) backwards; animation-delay: calc(.12s + var(--o, 0) * .05s); }
+  @keyframes landIn { from { opacity: 0; transform: translateY(14px); } }
+  /* Summary: the check in the done gradient, glowing, popping on a spring; kg lifted in the done gradient */
+  .sum-check { background: var(--grad-done); box-shadow: 0 0 28px color-mix(in srgb, var(--green) 45%, transparent); position: relative;
+    animation: sumPop .7s cubic-bezier(.3,1.45,.5,1) .15s backwards; }
+  @keyframes sumPop { from { transform: scale(.4); opacity: 0; box-shadow: none; } }
+  .stat-n { font-weight: 800; font-size: 28px; }
+  .stat-row.two-by-two .stat-n { font-size: 28px; }
+  .stat-n.hero { font-size: 30px; background: var(--grad-done); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .delta.same.eq { display: inline-flex; min-width: 22px; justify-content: center; color: var(--label2); }
+  /* Finish buttons: blue running into indigo (the moment the workout ends) */
+  .primary.go-finish { background: var(--grad-action); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 22px -12px color-mix(in srgb, var(--indigo) 50%, var(--tint)); }
+  /* Today's progress bar: green running into mint, glowing */
+  .dprog { height: 6px; border-radius: 3px; overflow: visible; }
+  .dprog i, .dprog.full i { background: var(--grad-done); box-shadow: 0 0 6px color-mix(in srgb, var(--green) 45%, transparent); }
+  .dprog i[style="width:0%"] { box-shadow: none; }
+  /* Numbers elsewhere */
+  .day .num { font-weight: 700; }
+  .headline { font-size: 36px; font-weight: 800; }
+  .headline small { font-family: var(--rounded); font-size: 17px; font-weight: 600; }
+  .np-num { font-weight: 800; }
+  .rest-mid .t, .timer { font-weight: 800; }
+  .hset .n { width: 18px; height: auto; margin-right: 14px; background: none; border-radius: 0; color: var(--label3); font-size: 15px; font-weight: 800; justify-content: flex-start; }
+  .hset .v { font-size: 17px; }
+  #toast.show .tic svg { animation: hop .6s cubic-bezier(.3,1.5,.5,1) .25s; }
+  @keyframes hop { 40% { transform: translateY(-5px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .burst, .land, .sum-check, .setrow.just input, #toast.show .tic svg { animation: none !important; }
+    .burst { display: none; }
+  }
+
 </style>
 </head>
 <body>
@@ -717,6 +786,6 @@
 <nav id="dock" class="glass" aria-label="Navigation"></nav>
 <div id="sheet" hidden></div>
 
-<script src="app.js?v=bdaaef5717"></script>
+<script src="app.js?v=d5d149825b"></script>
 </body>
 </html>

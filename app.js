@@ -393,6 +393,19 @@ function setsCompact(ss) {
   for (const s of ss) { const w = +s.weight, last = out[out.length - 1]; if (last && last.w === w) last.r.push(s.reps | 0); else out.push({ w, r: [s.reps | 0] }); }
   return out.map(g => g.w > 0 ? `${W(g.w)} ${U()} × ${g.r.join(', ')}` : `${g.r.join(', ')} reps`).join(' · ');
 }
+// Text such as "82.5 kg × 8, 7 · 1 to go" with the numbers in scoreboard digits and the words small and grey
+// (Training β's NumText). cls: 'heavy', 'g-done' (digits in the done gradient), 'g-pr' (the PR gradient). Escapes the text.
+function numText(text, cls = '') {
+  return `<span class="nt ${cls}">${String(text).split(' ').map(w => {
+    const e = esc(w);
+    return /\d/.test(w) ? `<span class="nd">${e}</span>` : w === '×' ? `<span class="nx">${e}</span>` : `<span class="nw">${e}</span>`;
+  }).join(' ')}</span>`;
+}
+// A one-shot ring of streaks flying out (a tick, a PR, the summary's check); nothing with Reduce Motion
+function burstHTML(cls = '', n = 8) {
+  if (reduceMotion()) return '';
+  return `<span class="burst ${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--a:${Math.round(360 * i / n)}deg"></i>`).join('')}</span>`;
+}
 // A small ring showing how much of an exercise is done (a green check when it's all done)
 function ringHTML(done, total) {
   const full = total > 0 && done >= total, C = 2 * Math.PI * 10;
@@ -720,7 +733,7 @@ function renderDay() {
       const ex = exById(it.exId); if (!ex) return '';
       const s = setsFor(it.exId, k);
       const total = Math.max(it.sets || 0, s.length);
-      const sub = s.length ? setsCompact(s) + (s.length < total ? ` · ${total - s.length} to go` : '') : plural(total, 'set');
+      const sub = s.length ? numText(setsCompact(s) + (s.length < total ? ` · ${total - s.length} to go` : ''), s.length >= total ? 'g-done' : '') : plural(total, 'set');
       const confirm = k === state.selected && state.pending === 'trash:' + it.exId;
       const hasPR = s.length > 0 && Object.keys(setPRs(it.exId, k, s)).length > 0;
       return `<div class="cell-wrap drag-row" data-row="${it.exId}">
@@ -749,7 +762,7 @@ function renderDay() {
         ? svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', 26, 1.8) : svg('<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', 26, 1.8)}</span>
       <b>${pd && !pd.workout ? 'Rest day' : k < tk ? 'Nothing logged' : 'Nothing planned'}</b>
       <span>${pd && !pd.workout ? 'Recovery is part of the plan.' : k < tk ? 'You can still add what you did.' : 'Add an exercise or a workout to get going.'}</span></div>`}
-    ${day.items.length && canFinish(k) ? `<button class="primary" id="finishDay">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish workout</button>` : ''}
+    ${day.items.length && canFinish(k) ? `<button class="primary go-finish" id="finishDay">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish workout</button>` : ''}
     <button class="btn-tinted" id="addEx">${ICON_PLUS} Add exercise / workout</button>`;
   };
   const k = state.selected;
@@ -849,18 +862,21 @@ function suggest(m, i) {
 function logBodyHTML(m) {
   const { ex, bySlot, n, prevK, prevSets } = m;
   const prs = setPRs(ex.id, state.selected, m.today);
+  // Opening an exercise (not swiping between them, not a redraw): Last time and the set rows land one by one, like β
+  const from = lastViewKey.split(':')[1];
+  const land = o => (from === 'log' || from === 'history' || reduceMotion() ? '' : ` land" style="--o:${o}`);
   let rows = '';
   for (let i = 0; i < n; i++) {
     const s = bySlot[i];
     const v = s ? { w: W(s.weight), r: String(s.reps) } : suggest(m, i);
     const just = s && state.justTicked === s.id;
     const pr = s && prs[s.id];
-    rows += `<div class="setrow ${s ? 'done' : ''} ${pr ? 'pr' : ''} ${just ? 'just' : ''} ${state.newRow === i ? 'new' : ''} ${!s && state.justUnticked === i ? 'unjust' : ''}" data-i="${i}">
+    rows += `<div class="setrow ${s ? 'done' : ''} ${pr ? 'pr' : ''} ${just ? 'just' : ''} ${state.newRow === i ? 'new' : ''} ${!s && state.justUnticked === i ? 'unjust' : ''}${land(i + 1)}" data-i="${i}">
       ${pr ? `<span class="pr-chip" aria-label="${pr.best ? 'Best ever' : 'Beat last time'}: ${esc(pr.chip)}">${pr.best ? ICON_TROPHY_S : ''}${esc(pr.chip)}</span>` : ''}
       <span class="sn">${i + 1}</span>
       <input class="w" readonly inputmode="none" tabindex="-1" autocomplete="off" aria-label="Set ${i + 1} weight in ${U()}" value="${esc(v.w)}" placeholder="${U()}">
       <input class="r" readonly inputmode="none" tabindex="-1" autocomplete="off" aria-label="Set ${i + 1} reps" value="${esc(v.r)}" placeholder="reps">
-      <button class="check" aria-label="${s ? 'Undo' : 'Complete'} set ${i + 1}"><span class="ring">${s ? ICON_CHECK : ''}</span></button>
+      <button class="check" aria-label="${s ? 'Undo' : 'Complete'} set ${i + 1}">${just ? burstHTML(pr ? 'pr' : '', pr ? 10 : 8) : ''}<span class="ring">${s ? ICON_CHECK : ''}</span></button>
     </div>`;
   }
   const canMinus = n > 0 && !bySlot[n - 1];
@@ -870,7 +886,7 @@ function logBodyHTML(m) {
     <div class="large-title">${esc(ex.name)}</div>
     <button class="lastbar" id="history">
       <span class="main"><span class="lb-label">${prevK ? `Last time · ${fmtShort(prevK)}` : 'Last time'}</span>
-      <span class="lb-sets">${prevK ? setsCompact(prevSets) : 'No earlier sessions'}</span></span>
+      ${prevK ? `<span class="lb-sets${land(0)}">${numText(setsCompact(prevSets), 'heavy')}</span>` : '<span class="lb-sets none">No earlier sessions</span>'}</span>
       <span class="lb-more">History <span class="chev">${ICON_CHEV}</span></span>
     </button>
     ${ex.note ? `<button class="note-row" id="noteBtn" aria-label="Note: ${esc(ex.note)}. Tap to edit">${ICON_NOTE}<span class="note-t">${esc(ex.note)}</span></button>`
@@ -890,7 +906,7 @@ function logBodyHTML(m) {
       <button id="plus" aria-label="Add a set">+</button>
     </div>
     ${(canFinish(state.selected) || (state.selected === todayKey() && !isFinished(state.selected))) && (m.idx === m.total - 1 || setsLeft(state.selected) === 0)
-      ? `<button class="primary finish-btn" id="finishHere">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish workout</button>` : ''}
+      ? `<button class="primary go-finish finish-btn" id="finishHere">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish workout</button>` : ''}
     ${m.idx === m.total - 1 ? `<button class="btn-tinted" id="addMore" ${isFinished(state.selected) ? 'style="margin-top:22px"' : ''}>${ICON_PLUS} Add exercise</button>` : ''}`;
 }
 
@@ -1270,27 +1286,27 @@ function renderSummary() {
     if (pk) {
       const pb = Math.max(...setsOf(id, pk).map(e1rm));
       const pct = Math.round(((e1rm(best) - pb) / pb) * 100);
-      delta = pct > 0 ? `<span class="delta up">▲ ${pct}%</span>` : pct < 0 ? `<span class="delta down">▼ ${-pct}%</span>` : '<span class="delta same">Same</span>';
+      delta = pct > 0 ? `<span class="delta up">▲ ${pct}%</span>` : pct < 0 ? `<span class="delta down">▼ ${-pct}%</span>` : '<span class="delta same eq" aria-label="Same as last time">=</span>';
     }
-    return cell({ attrs: `data-sx="${id}"`, main: esc(exById(id).name), sub: `${plural(mine.length, 'set')} · best ${setTxt(best)}`, detail: delta });
+    return cell({ attrs: `data-sx="${id}"`, main: esc(exById(id).name), sub: numText(`${plural(mine.length, 'set')} · best ${setTxt(best)}`), detail: delta });
   }).join('');
   const isToday = k === todayKey();
   app.innerHTML = `
     <header class="nav">${backBtn('Day')}</header>
     <div class="sum-hero">
-      <div class="sum-check">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 38, 2.8)}</div>
+      <div class="sum-check">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 38, 2.8)}${burstHTML('big', 14)}</div>
       <div class="large-title">${isToday ? 'Workout complete' : 'Workout summary'}</div>
       <div class="day-sub">${title} · ${fmtLong(k)}</div>
     </div>
     <div class="stat-row two-by-two">
       <div class="stat"><div class="stat-n">${d.session && d.session.end ? fmtMins(d.session.end - d.session.start) : '–'}</div><div class="stat-l">duration</div></div>
       <div class="stat"><div class="stat-n">${ss.length}</div><div class="stat-l">sets</div></div>
-      <div class="stat"><div class="stat-n">${Math.round(toU(vol)).toLocaleString('en-GB')}</div><div class="stat-l">${U()} lifted</div></div>
+      <div class="stat"><div class="stat-n hero">${Math.round(toU(vol)).toLocaleString('en-GB')}</div><div class="stat-l">${U()} lifted</div></div>
       <div class="stat"><div class="stat-n">${exIds.length}</div><div class="stat-l">${exIds.length === 1 ? 'exercise' : 'exercises'}</div></div>
     </div>
     ${prs.length ? `<div class="section">Personal records</div><div class="group">${prs.map(({ id, set, best, ups }) => `<button class="cell" data-sx="${id}"><span class="lead-ic">${best ? ICON_TROPHY : ICON_UP}</span>
       <span class="main"><div>${esc(exById(id).name)}</div>${best ? `<div class="sub">Est. 1RM ${fmtStat(toU(best.now), 'e1rm')} ${U()} · up ${fmtStat(toU(best.now - best.prev), 'e1rm')} ${U()}</div>` : ''}${ups.length ? `<div class="sub">${best ? 'Also ' : 'Beat last time: '}${esc(ups.join(', '))}</div>` : ''}</span>
-      <span class="detail pr-val">${setTxt(set)}</span><span class="chev">${ICON_CHEV}</span></button>`).join('')}</div>` : ''}
+      <span class="detail nt-wrap">${numText(setTxt(set), 'heavy g-pr')}</span><span class="chev">${ICON_CHEV}</span></button>`).join('')}</div>` : ''}
     ${exIds.length ? `<div class="section">Exercises</div><div class="group">${rows}</div>
       <div class="footnote">Arrows compare each exercise's best set (estimated 1RM) with the last time you did it.</div>` : ''}
     <button class="primary" id="sumDone" style="margin-top:24px">Done</button>`;
@@ -1682,7 +1698,7 @@ function histCardHTML(h, k) {
   const ss = setsOf(h.exId, k, h.src);
   const best = Math.max(...ss.map(e1rm)), prId = h.prSet[k];
   return `<div class="hcard"><div class="hcard-head"><b>${relDay(k)}</b><span>e1RM ${fmtStat(toU(best), 'e1rm')} ${U()}</span></div>
-    ${ss.map((s, i) => `<div class="hset"><span class="n">${i + 1}</span><span class="v">${W(+s.weight)} ${U()} × ${s.reps | 0}${prId === s.id ? '<span class="pr-badge">PR</span>' : ''}</span></div>`).join('')}</div>`;
+    ${ss.map((s, i) => `<div class="hset"><span class="n">${i + 1}</span><span class="v">${numText(`${W(+s.weight)} ${U()} × ${s.reps | 0}`)}${prId === s.id ? '<span class="pr-badge">PR</span>' : ''}</span></div>`).join('')}</div>`;
 }
 function historyHTML(exId) {
   const src = state.statSrc || data.sets;
@@ -2579,7 +2595,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.31';
+const APP_VERSION = '0.32';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
