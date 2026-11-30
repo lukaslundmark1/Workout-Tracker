@@ -9,18 +9,18 @@ Read this first, then `docs/DECISIONS.md` (the full feature and design history; 
 This project was built in claude.ai sessions up to v0.26 and moved to Claude Code on 2026-11-11. Everything you need is in this repo; nothing from those sessions (project docs, preview page) carries over.
 
 ## What this is
-A workout tracker and planner for **Lukas** (the owner), his girlfriend and friends, made to look and feel like a native Apple app. **Since 2026-11-11 it is iOS first:** the main way Lukas uses it is the native iPhone app in `native/` (which loads this same web app); the web/PWA version comes second. Design, test and judge every change for the iPhone app first. Plain JavaScript with no framework and no npm dependencies for the app itself. The only build step is `build.py`. The backend is a free Firebase project.
+A workout tracker and planner for **Lukas** (the owner), his girlfriend and friends, made to look and feel like a native Apple app. **Two apps, one set of data.** Since 2026-11-30 Lukas's main app is **Training β**, the fully native SwiftUI app in `ios-native/`; it is also the reference for how things look and work. This web app (browser and home-screen PWA) comes second: it should look, feel and behave as close to β as the web allows, and friends may use either one. Since v0.31 the old Capacitor shell (`native/`) is retired. Judge web changes on an iPhone in Safari first. Plain JavaScript with no framework and no npm dependencies for the app itself. The only build step is `build.py`. The backend is a free Firebase project.
 
 - Repo: `lukaslundmark1/Workout-Tracker`, branch `main`, every file at the root. Pushing to `main` deploys it.
 - Live site (GitHub Pages): https://lukaslundmark1.github.io/Workout-Tracker/
-- Current version: **v0.30.2** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
+- Current version: **v0.31** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
 
 ## How Lukas works (important)
 - **Replies can be technical, but keep them high level and short** (since 2026-11-30): what changed, the approach and any assumptions or trade-offs, and what he needs to do. No line-by-line code walkthroughs.
 - **He wants a say in features and UI.** Ask before any big UX decision and offer concrete options. Small things and bug fixes he reports: just do them.
 - **Pushing:** pushing from this Mac works (HTTPS, his fine-grained token is in the macOS keychain). Bug fixes and small requested changes have been pushed directly. For bigger features, or whenever he says "don't push until I approve", let him try it locally first (see "Letting Lukas try a change") and push only after he says so.
-- He tests on his **iPhone in dark mode**, using the installed app. After a push he fully closes and reopens it. Since v0.26 it may also reload itself a second or two after opening. He sends screenshots of problems.
+- He tests on his **iPhone in dark mode**: β from Xcode, the web app in Safari or from the home screen. After a push he fully closes and reopens it. Since v0.26 it may also reload itself a second or two after opening. He sends screenshots of problems.
 - **He rejects over-engineering.** Things removed at his request: plate calculator, keep-screen-on, countdown rest timer (replaced by a stopwatch that counts up), Exercises section on profiles, an end-of-workout page. Scheduling took three tries; the current design is the one he accepted. Don't bring removed things back.
 - He wants it to feel native, not "websitey". That's why the app has its own number pad (iOS adds a toolbar and AutoFill to web inputs), spring animations and haptics.
 - Commit messages: short summary line like `v0.27: <what>`, then bullet points.
@@ -62,10 +62,11 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - `firestore.rules`: security rules. **They only take effect when Lukas pastes them into Firebase console → Firestore → Rules → Publish.** Whenever you change them, tell him to do that, step by step. He confirmed on 2026-11-11 that the current rules are published.
 - `build.py`: **run `python3 build.py` once before every commit that changes app.js, index.html or sw.js.** It stamps `app.js?v=<hash>` into index.html, rewrites the file list in sw.js, bumps the cache name so installed apps update, and checks the CSP is still there.
 - `dev/`: test tools that aren't part of the app (details in `dev/README.md`).
-- `native/`: the iPhone app shell (Capacitor) that loads the live site; Lukas builds it in Xcode on his MacBook and re-runs it weekly (free Apple ID). See `native/README.md`. In app.js, native-only behaviour is behind `NATIVE`; the web app must keep working without it. If you change anything in `native/`, tell Lukas to run `npx cap sync ios` and rebuild.
-- `ios-native/`: "Training β", a fully native SwiftUI rebuild (iOS 26+) using the same Firebase data. Separate from the web app and `native/`; see "Working on Training β" below.
+- `ios-native/`: "Training β", the fully native SwiftUI app (iOS 26+) using the same Firebase data; Lukas's main app and the reference for the web app. See "Working on Training β" below.
+- (`native/`, the Capacitor shell that loaded the live site, was retired in v0.31 together with the `NATIVE` code in app.js. It's in git history if ever needed.)
 
 ## Rules that keep things working
+- **Same results in both apps:** rules the web app shares with β (PRs, suggestions, the plan schedule, timers, anything that saves data) must give exactly the same results. β's own test cases are run against app.js by `dev/test-shared.py`; add to it when you port more. Both apps read and write the same Firestore documents and backups (DECISIONS → Fully native app: accounts and sync): never change the format in a way that breaks either one. β's extra fields (`w`, `moved`, `away`, `sessions`, `v`) must survive a round trip through the web app.
 - **Logged sets:** always look them up through the index: `setsOf(exId, day)`, `setsOn(day)`, `hasSets(day)`, `exSets(exId)`, `exDates(exId)`, `prevDateOf(exId, day)`. Never filter `data.sets` in screen code. Add sets with `data.sets.push(...)`. Remove sets by assigning a new array (`data.sets = data.sets.filter(...)`). Never splice or reorder in place. Editing weight or reps of an existing set in place is fine.
 - **Saving:** call `save()` after changing data. It saves on the phone and schedules a cloud sync.
 - **Storage format:** `tt.v1` holds everything except sets (`sets: []` plus `setMonths`). Each month's sets live in `tt.v1s.YYYY-MM`. Old saves with sets inside tt.v1 still load. Don't break either format: people's training data is on their phones.
@@ -76,27 +77,31 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - **Look and feel:** keep the iOS look. Movement uses the weighted springs `var(--ease-screen|sheet|soft)` with `var(--dur-…)` (see DECISIONS → Motion; app.js timeouts must match), nothing should change instantly, and actions get a `haptic(kind)` ('select', 'impact', 'success', 'warn', 'error'). Glass floating controls, and respect reduced motion. Colours: blue = actions, red = destructive/today/badges, green = done/active, orange = personal records.
 
 ## Testing
-Needs Python 3 with Playwright and Node (for `dev/scan.js`). The dev scripts use Chrome at `/usr/bin/google-chrome` if it's there, otherwise Playwright's own Chromium:
+Needs Python 3 with Playwright and Node (for `dev/scan.js`). The dev scripts use Chrome at `/usr/bin/google-chrome` if it's there, otherwise Playwright's own Chromium. On this Mac (Python 3.9) a virtual environment in the session's scratchpad works well (it's gone after a reboot; reinstalling takes a minute):
 ```
-pip install playwright && playwright install chromium
-cd /tmp && npm i acorn acorn-walk          # for dev/scan.js (run it with NODE_PATH=/tmp/node_modules)
+python3 -m venv <scratch>/venv && <scratch>/venv/bin/pip install playwright pillow && <scratch>/venv/bin/python -m playwright install chromium
+mkdir -p <scratch>/nm && cd <scratch>/nm && npm i acorn acorn-walk     # for dev/scan.js (run it with NODE_PATH=<scratch>/nm/node_modules)
 ```
+Then run the dev scripts with `<scratch>/venv/bin/python`.
 If these aren't installed yet, tell Lukas what you're installing and why (he may need to approve).
 Before every push:
 1. `node --check app.js` and `node dev/scan.js` (lists undeclared or unused names).
 2. `python3 build.py`
 3. Serve the repo (`python3 -m http.server 8765`) and run `python3 dev/crawl.py`. It opens every screen and sheet in light and dark mode. The only expected output is `log redirected to day`.
-4. Run the scenario tests that match the change: `test-numpad.py`, `test-schedule.py`, `test-send.py` (needs the mock server on 8767, see dev/README), `test-gestures.py`.
+4. Run `dev/test-shared.py` (rules shared with β) and the scenario tests that match the change: `test-numpad.py`, `test-schedule.py`, `test-send.py` (needs the mock server on 8767, see dev/README), `test-gestures.py`, `test-motion.py`, `test-swipe.py`.
 5. For refactors, serve the previous version (`git show HEAD:app.js` etc. into a temp folder) on another port and run `python3 dev/difftest.py OLD_PORT 8765`. It compares every screen with the same data. `dev/perf.py` measures speed and `dev/fuzz-schedule.py` stress-tests plan scheduling.
 6. Take screenshots (`dev/screenshots.py`) and actually look at them, in light and dark.
 
 Start the local servers in the same command as the tests if your shell kills background processes. Make sure no old server is still holding the port, or you'll be testing stale files.
 
 ## Letting Lukas try a change before it goes live
-The claude.ai sessions used a preview page; that doesn't exist here. Instead, serve the repo on this machine (`python3 -m http.server 8765 --bind 0.0.0.0`) and give him `http://<this computer's local IP>:8765` to open in Safari on his iPhone, on the same Wi-Fi. Sign-in won't work there, because only the github.io domain is authorised in Firebase, but everything else does. If he wants to test on the real installed app, push and he reopens it.
+The claude.ai sessions used a preview page; that doesn't exist here. Instead, serve the repo on this machine (`python3 -m http.server 8765 --bind 0.0.0.0`) and give him `http://<this computer's local IP>:8765` to open in Safari on his iPhone, on the same Wi-Fi. Sign-in won't work there, because only the github.io domain is authorised in Firebase, but everything else does. If he wants to test it as the installed web app, push and he reopens it.
+
+## Making the web app match β (since 2026-11-30)
+Lukas asked for the web app to look, feel and behave as close to β as possible, in small releases he tries locally first. The difference list, the agreed order and what's left are in **`docs/WEB-HANDOFF.md`**: start there for that work.
 
 ## Working on Training β (`ios-native/`)
-Active work since 2026-11-12. Start with `ios-native/HANDOFF.md` (where it stands, code map, everything learned about testing it), then `docs/NATIVE-REBUILD.md`. Don't touch the web app or `native/` for β work. Lukas gets a new β build on his phone by pressing ▶ in Xcode, or automatically within ~4 days: this Mac re-signs and installs the latest commit on `main` by itself (`ios-native/README.md` → "It renews itself"), so don't commit half-finished work to `main`.
+Active work since 2026-11-12. Start with `ios-native/HANDOFF.md` (where it stands, code map, everything learned about testing it), then `docs/NATIVE-REBUILD.md`. Don't touch the web app for β work, and don't touch `ios-native/` for web work. Lukas gets a new β build on his phone by pressing ▶ in Xcode, or automatically within ~4 days: this Mac re-signs and installs the latest commit on `main` by itself (`ios-native/README.md` → "It renews itself"), so don't commit half-finished work to `main`.
 - Build only: `ios-native/dev/run-sim.sh`. Build, install and launch: `ios-native/dev/run-sim.sh launch <UDID>` (`CONF=Release` for the optimised build, e.g. performance checks with `-perfData 104 -perfLog 1`).
 - Tests: `xcodebuild test -project ios-native/Training.xcodeproj -scheme Training -destination 'platform=iOS Simulator,name=iPhone 17'`; one test: add `-only-testing:TrainingTests/<Class>/<method>`. Expected values for ported logic come from app.js itself (run it in node), not by hand.
 - **Lukas may be using the booted Simulator.** Use a second one (iPhone 17 `E641F2E5-E089-4733-A07E-CFB29E612F7F`), drive it with the iOS Simulator tool, and shut it down afterwards.

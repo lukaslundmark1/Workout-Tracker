@@ -263,6 +263,30 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Web app: shared rules like β, native shell retired (v0.31, 2026-11-30, Lukas)
+Lukas: β is now his main app and the reference; the web app should look, feel and behave as close to it as the web allows,
+in small releases he tries first. The full difference list and the order he agreed to are in `docs/WEB-HANDOFF.md`. Step 1:
+- **PRs per set** (β's rule, DECISIONS → "PRs per set and last week's values"): `beatsSet`, `chipText`, `prChip`, `setPRs`.
+  The exercise screen marks every PR set (orange numbers and a chip, "🏆 +2.5 kg" for the day's best ever), Today rows get a
+  "PR" sticker, and the summary's Personal records list the best ever with "Also set 2 +1 rep" or "Beat last time: …".
+  **No more "New personal record" pop-up** (the PR haptic stays). History and charts still mark best-ever sets only.
+- **Suggested values:** a row keeps its own set from last time when you tick the set above it; only a row with nothing of its
+  own copies the closest done set above. "Log the unticked sets as shown" on Finish follows it.
+- **Number pad:** closes after ticking the last set (a bug: it stayed on screen with nothing to type into); a tick that can't
+  log (an empty field) keeps the pad where it is, like β.
+- **Days changed in β read correctly:** a plan workout β moved to another day (`moved`) no longer counts as doing the plan early
+  (the two apps showed different plans for the coming days); the day it moved from (`away`) is never tidied away and says
+  "Pull moved to Wed 2 Dec"; "Undo" is hidden on both days (it would lose or double the workout). When this app starts,
+  finishes, resumes or changes the duration of a day, β's per-workout timers (`sessions`) follow (`setSession`): before,
+  a day finished on the web could still show a workout running in β.
+- All checked with β's own test cases (`dev/test-shared.py`, 37 checks), 600 random plan steps against v0.30.2 (identical),
+  difftest (only the expected changes), the crawl and every scenario test.
+- **`native/` (the Capacitor shell) retired:** the folder and the `NATIVE` code are gone (native haptics, status bar, keyboard
+  plugin, zoom lock, the hidden Google button). On iPhone the web app keeps the one-tick-per-tap haptics from v0.29.1 and
+  runs at 60 Hz (the shell's 120 Hz switch went with it). Lukas can delete the old "Training" app from his phone (frees one
+  of the 3 free Apple ID slots).
+- `build.py` didn't run on the Mac's Python 3.9 (a backslash inside an f-string); fixed.
+
 ## Cloud sync design (v0.11)
 - Local-first. Firestore paths: `users/{uid}/{exercises,workouts,days,sets,plans,meta}/{id}`. `meta/settings` holds the settings and the active plan. Each doc has a `u` (updated) time; deletes are tombstones.
 - Push: diff each record's hash against what was last synced, send in batches, debounced 600 ms.

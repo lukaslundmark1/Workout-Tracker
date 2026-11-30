@@ -20,6 +20,8 @@ Set `window.__failCommit = true` to make batch writes fail like a rules rejectio
   Only expected line: `log redirected to day`.
 - `scan.js`: `node dev/scan.js` (needs `npm i acorn acorn-walk`), lists identifiers used but never declared / declared but unused.
 - `screenshots.py <tag> light,dark`: screenshots of all main screens with realistic seeded data into `shots/`.
+- `test-shared.py [port]`: rules shared with Training β (PRs per set, suggestions, chips, moved plan workouts, per-workout
+  timers), using β's own test cases from `ios-native/TrainingTests`. Must say `N/N passed`.
 - `test-send.py`: end-to-end sending/receiving of workouts and plans (mock server).
 - `test-schedule.py`: Upper/Lower plan scenarios for "Move back a day".
 - `test-numpad.py`: the number pad (typing, ±, Next, ticking, editing a done set, hardware keys).

@@ -38,4 +38,5 @@ sws = sws.replace(m.group(0), f"const CACHE = 'tt-v{int(m.group(1)) + 1}';")   #
 
 index.write_text(html)
 sw.write_text(sws)
-print(f'app.js?v={v}  ·  {fb.group(1)}  ·  {re.search(r"tt-v\d+", sws).group(0)}')
+cache = re.search(r"tt-v\d+", sws).group(0)   # (outside the f-string: Python before 3.12 can't have a backslash in one)
+print(f'app.js?v={v}  ·  {fb.group(1)}  ·  {cache}')

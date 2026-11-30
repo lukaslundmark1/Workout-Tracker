@@ -1,0 +1,137 @@
+# Handoff: make the web app match Training β
+
+Updated 2026-11-30 at the end of the session that made **v0.31** (step 1 below). Read `../CLAUDE.md` first (how Lukas works,
+the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
+does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
+the code wins). **Don't change anything in `ios-native/`.**
+
+## The goal (Lukas, 2026-11-30)
+Make the web app (`app.js` + `index.html`) look, feel and behave as close as possible to Training β, the native SwiftUI app.
+β is his main app; the web app is the second version, for the browser and as a home-screen PWA, and friends may use either.
+His rules for this work:
+- **One small release per step** (bump `APP_VERSION`). **Don't push without his OK**: pushing goes live for everyone. Let him try
+  each step first through the local-IP preview in Safari (CLAUDE.md → "Letting Lukas try a change").
+- Rules both apps share (PRs, suggestions, the schedule, timers, anything that saves data) must give **exactly the same results**.
+  Check the JS against β's own test cases (`ios-native/TrainingTests`); `dev/test-shared.py` already runs the ones ported so far.
+- **Same Firebase data and backups in both apps.** Don't change the data format in a way that breaks either app or anyone's
+  saved training. β's extras (`w` on items and sets, `moved` on a day's workout, `away` on a day, `sessions` on a day, `v` on
+  sets) must survive the web app.
+- **Ask before any big UX decision** (the open ones are marked ⚠️ below), with concrete options.
+- Don't bring back anything he removed (CLAUDE.md lists them).
+- Replies: technical is fine, but high level and short: what changed, the approach, assumptions/trade-offs, what he needs to do.
+
+## Where it stands
+- **Step 1 = v0.31, built and tested here.** At the end of the session it was **not committed or pushed** unless Lukas said so
+  after trying it: check `git status` / `git log` first. If it's still uncommitted, ask him whether he tried it and whether to
+  commit and push (commit message style: `v0.31: <what>` + bullets).
+- What v0.31 did: DECISIONS → "Web app: shared rules like β, native shell retired (v0.31)". In short: PRs per set with chips
+  and the trophy (no pop-up), the PR sticker on Today, the summary's per-set PR lines, last week's values first, the pad closing
+  after the last set, the web reading β's moved workouts and per-workout timers correctly, `native/` and the `NATIVE` code gone,
+  `build.py` fixed for Python 3.9, `dev/test-shared.py` added.
+- After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
+
+## What's left, in the order Lukas agreed (one release each)
+
+### Step 2 · v0.32: the "Scoreboard that plays" look
+β reference: `UI/Theme.swift` (`Font.num`, `numFont`, `NumText`, `Grad`, `Burst`, `BounceOnce`, `Motion`), `UI/Log/SetRow.swift`
+(tints, roll, PR chip), `UI/Log/LogView.swift` (`LandIn`), `UI/Today/DayExerciseList.swift` (`PRSticker`, `WorkoutBar`),
+`UI/Summary/SummaryView.swift`. Rules from β's HANDOFF → "Look": flourish only in moments, one-shot animations, always a
+Reduce Motion path, every gradient checked on white.
+- **Numbers:** heavy SF Rounded digits everywhere numbers show (`--rounded`, weight 800–900, tabular). Text like
+  "70 kg × 8, 8, 7 · 1 to go": digits bold, words smaller and grey, "×" grey (β's `NumText`). Today rows, Last time, set boxes,
+  the pad's value, the summary stats, week-strip dates, the chart headline.
+- **Set boxes:** done = green tint (β: `Grad.done` at low opacity behind, digits green→mint gradient), PR = orange tint with
+  yellow→orange digits. v0.31 only made PR digits orange (`--pr`) and drew the chip; replace with the gradient look.
+- **Gradients** (`Grad`): done green→mint (light mode: deeper green #1f9947 → teal #008787), PR yellow→orange (light: orange →
+  #db5c00), chips/stickers flat yellow→orange with black text, Finish buttons blue→indigo (`PrimaryButton(finish: true)`).
+- **Moments:** a small one-colour streak burst on a tick (green), a PR (orange, bigger) and the summary check; digits roll up on
+  a tick (reps a beat after weight); rows land one by one when an exercise opens; one-shot icon hops (summary check, things
+  arriving). Off with Reduce Motion (`reduceMotion()` in app.js).
+- **Summary look:** gradient check with burst, kg lifted in the done gradient, "=" sign instead of "Same" (Lukas prefers it),
+  PR values in the PR gradient. The title already matches β ("Workout complete" today, "Workout summary" on other days).
+- Today's day progress bar is replaced by a per-workout bar in step 3; in this step keep the day bar but give it the done gradient.
+
+### Step 3 · v0.33: days hold workouts, Move, the pausable timer ⚠️ needs Lukas's yes first
+β reference: `Model/Groups.swift`, `Model/Sessions.swift`, `Model/Plans.swift` (`planIndexOf`, `purgeStale`, `clearEmptyDay` in
+Groups.swift), `UI/Today/DayExerciseList.swift` (`WorkoutGroupView`, `LongPressDrag`), `UI/Today/MoveSheet.swift`,
+`UI/Today/CalendarSheet.swift` (`MonthGrid`, `CalendarDay`), `UI/Common/Sheets.swift` (`FinishSheet`), DECISIONS → "Finish per
+workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausable timer".
+- **⚠️ The decision:** this takes "Can't make it today / Move back a day / Undo move / Do X today / Do it today" off the web, as
+  Lukas did in β. Moving becomes per workout: a month calendar, only that workout moves, the rest of the plan stays. Ask him.
+- A day's exercises grouped by workout: a header per workout (fold arrow, open by default; folded shows "4 exercises · 3 of 12
+  sets"), "Other exercises" for single ones ("Exercises" when it's the only group), a progress bar per workout under its header
+  (replaces the day bar), reorder within a workout only, the same exercise allowed in two workouts with separate sets.
+  Port `normalized`, `groups`, `groupOf`, `setsOf(ex, k, g)`, `groupSets`, `addExercise`/`addWorkout`, `removeExercise`,
+  `reorderExercises`, `clearEmptyDay` (β's version: an emptied planned day is pinned with `away: ""`, not a moved rest day),
+  `canMove`, `moveGroup`. New sets get `w` (the group). The exercise screen says "Exercise 2 of 8 · Legs".
+- Each workout's own timer and Finish ("Finish Pull", then "Finished in 42 min" + "Workout summary" per workout): port
+  `sessions`, `span`, `setSession(k, g, s)` (replace v0.31's web-only `setSession(d, next)` with β's model), `canFinish`,
+  `isFinished`, `dayDuration`, per-workout summary (`summary(k, g)`), stale sessions per workout.
+- **Pausable timer:** the exercise screen's top-right shows "Start" when the workout's timer isn't running; tap = start, tap =
+  pause (orange ⏸, frozen), tap = carry on; **only Finish ends a workout**. Pause is kept on the device only (β: `tt.paused`,
+  key `day|group` → paused-at ms); resuming moves the start later by the paused time. Finish while paused ends at the pause.
+  "Finish …" shows on Today whenever today has exercises in that workout (β: `canFinish`).
+- Plan schedule: β's `planIndexOf` and `purgeStale` are already matched in v0.31. Regenerate nothing in ios-native; prove the
+  web matches by porting β's `DayGroupsTests` / `SessionTests` cases into `dev/test-shared.py`, and run `dev/fuzz-schedule.py`
+  against v0.32 (the old walk must still give the same schedules for days without the new fields).
+- Long-press (0.3 s) to pick a row up, ≡ drags straight away; haptics on pick-up/pass/drop where the web can.
+
+### Step 4 · v0.34: sheets, dark-mode sheet colours, Finish pop-up, calendar from the month name, tab icons
+- **⚠️ Sheets:** in β the exercise screen, History, summary, calendar, plan view, editors, profiles and the exercise page are
+  sheets: they slide up over everything, **cover the tab bar**, have a grabber and a ⌄/✕, and use iOS's sheet colours in dark mode
+  (#1c1c1e background, #2c2c2e cards; light mode unchanged). The main tabs stay black. The web draws these as black pages with
+  the tab bar visible. Ask Lukas about hiding the tab bar on those screens. Closest web version: keep the existing slide-up and
+  pull-to-close, add the sheet colours, the grabber, a rounded top edge with the page behind showing at the top and shrinking
+  slightly. (Apple's real sheet physics and stacking can't be copied exactly.)
+- **Finish / Duration pop-up** (β `FinishSheet`): short, only as tall as its content; "2 sets logged · 10 sets not ticked", the
+  switch, then one row "Started 20:36 · [1 h 05 min]" like an iOS Settings row; tapping the value opens the hour/minute wheels in
+  the same card (open at first when editing a finished workout's duration). Over the exercise screen it darkens the page.
+- **Calendar from the month name:** tapping "Nov – Dec" (with a blue ⌄ next to it) opens a sheet of months you scroll through
+  (first trained month or a year back → a year ahead; dot = trained, ring = planned, selected day blue, today red, a Today
+  button). The separate calendar button and calendar page go.
+- **Week strip:** the selected day (not today) is a white capsule with black text in dark mode (check light mode in β).
+- **Tab bar icons:** filled like β's (person.2.fill, a dumbbell, list.bullet, gear.fill; Today keeps the date page).
+
+### Step 5 · v0.35: the rest
+- Exercises tab: **Add exercise right under the search field**; rows say "Last logged today / yesterday / Sat 28 Nov".
+- Exercise page: **chart ranges 3M / 6M / 1Y / All** under the chart (remembered; default All; "Latest" is always the latest
+  session; change and Best are for the range; "No sessions in the last 3 months."). β: `ExerciseDetail.swift`, DECISIONS →
+  "Add exercise at the top, chart ranges".
+- **History → day:** a day card in History opens that day's exercise screen on top (› on each card; friends' history isn't
+  tappable); past days show "Thu 29 Oct · Exercise 1 of 4". **Summary → History:** tapping an exercise in the summary opens its
+  History on top (closing returns to the summary).
+- Number pad: pull it down to close (> 70 pt or a flick), it keeps its contents while sliding away. An empty field flashes red
+  for 0.55 s when you tick it.
+- Deletes (workout, plan, end plan, remove friend, delete account) ask with an iOS-style action sheet instead of "tap again".
+  The red trash on Today rows keeps "Delete" on the first tap (Lukas chose that in β).
+- Rest pill style ("REST 0:09 Barbell row" with ✕). Friends empty state: plain blue people icon.
+- ⚠️ Settings: β uses drop-down menus for Units / Appearance / Week starts on; the web uses segmented switches. Closest web
+  version: a small menu drawn like iOS's. Ask whether he wants it or prefers the switches.
+
+### The web can't do these exactly (closest options, told to Lukas 2026-11-30)
+- **Videos on sets:** a browser can't reach the iPhone's Photos library. Closest: a small video icon on sets that have videos
+  (`v`), saying "play in Training β". Never drop or change `v`.
+- **Haptics:** Safari gives one light tick per tap (the switch trick from v0.29.1); no success/warning/error patterns, nothing
+  on swipes or drags. Nothing more to do.
+- **120 Hz:** a home-screen web app on iPhone runs at 60 Hz.
+- **Liquid Glass and Apple's sheets:** closest is the web's blur tuned to β's look, and its own sheets (step 4).
+- **Native menus:** see Settings in step 5.
+
+## How to work on it (what worked this session)
+- Test tools: see CLAUDE.md → Testing (a venv with Playwright + Pillow and acorn in the scratchpad; run dev scripts with the
+  venv's python). Start servers in the same command as the tests; `lsof -ti :8765 | xargs kill` frees a port (one port per
+  `lsof -i`, `:8765,:8767` doesn't work on macOS).
+- Before/after: serve `git show HEAD:<file>` copies on 8766 and run `dev/difftest.py 8766 8765` and `dev/fuzz-schedule.py 8766 8765 600`.
+- Screenshots: `dev/screenshots.py <tag> light,dark` writes to `shots/` in the current folder; run it from the scratchpad.
+  A contact sheet (several screenshots side by side, scaled to 900 px high, with Pillow) makes comparing quick.
+  For moments (pad, tick, PR, summary) write a short Playwright script that reuses `SEED` from screenshots.py
+  (`exec(open(...).read().split('async def main')[0], ns)`).
+- **Looking at β:** use the second Simulator (iPhone 17 `E641F2E5-E089-4733-A07E-CFB29E612F7F`), never the booted one (Lukas
+  may be using it). `ios-native/dev/run-sim.sh launch <UDID>` after `xcrun simctl uninstall <UDID> io.github.lukaslundmark1.training.native`
+  gives fresh sample data dated around today. Drive it with the iOS Simulator tool (taps with `duration: 0.15`; device points
+  402 × 874; a tap during a sheet's slide is often lost, take a screenshot first). `xcrun simctl ui <UDID> appearance light|dark`.
+  Detach the panel and `xcrun simctl shutdown <UDID>` when done. For motion, record (see CLAUDE.md → Working on Training β).
+- Port logic by translating β's Swift line by line, then put β's test cases into `dev/test-shared.py`.
+
+## A prompt to start the next session
+> Read CLAUDE.md and docs/WEB-HANDOFF.md, then do the next step of making the web app match Training β.
