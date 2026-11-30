@@ -1,17 +1,20 @@
-# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after trying the new look
+# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using the PR chips
 
-Updated 2026-11-20 after the "Scoreboard that plays" look (section right below; 9 local commits `d8285d1`…`5af7f94` after
-`c266c19`, **not pushed**). **Next session, first thing:** ask Lukas how the new look feels on his iPhone (he needs ▶ in Xcode
-to get it): ticking a set, a PR, opening an exercise, finishing. Expect small tweaks by feel ("too much", "too slow", a colour).
-Small UI changes are "just do them"; verify each on the second Simulator in light + dark, record anything that moves and look
-at the frames, run the tests, commit locally, don't push. Still unasked from earlier: how the performance work and the 2026-11-14
-cleanup feel on the phone. **Read in this order:** `../CLAUDE.md` (how Lukas works), this file,
+Updated 2026-11-30. **Everything is committed and pushed** (`main` = `origin/main`). Since the last handoff: PRs per set +
+rows keep last week's values (section right below), the row divider goes behind the PR chip, and **auto-renew** (the Mac
+re-signs and installs β on his iPhone every few days by itself; "Where things stand"). His phone already runs the latest β
+(auto-renew installed `ce23a46` on 2026-11-29, good until Sun 6 Dec). **Next session, first thing:** ask Lukas how the PR
+chips feel on the phone (too many orange rows? the trophy?) and how the new look feels (ticking a set, a PR, opening an
+exercise, finishing). Expect small tweaks by feel ("too much", "too slow", a colour). Small UI changes are "just do them";
+verify each on the second Simulator in light + dark, record anything that moves and look at the frames, run the tests,
+commit. Ask before pushing unless he says otherwise. Still unasked from earlier: how the performance work and the
+2026-11-14 cleanup feel on the phone. **Read in this order:** `../CLAUDE.md` (how Lukas works), this file,
 `../docs/NATIVE-REBUILD.md` (the original plan and the data format), the "Fully native app" entries in
 `../docs/DECISIONS.md` (every choice and why), `README.md` here. The web app (`../app.js`) is the reference: when docs and
 code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` → "Performance (v0.26)"
 describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures) apply here.
 
-## PRs per set + last week's values (2026-11-20, local commit, not pushed)
+## PRs per set + last week's values (2026-11-20 → 24, pushed 2026-11-30)
 Lukas asked for two things; both built, checked in the Simulator (light + dark) and covered by tests (72 pass).
 - **PR per set:** `Store.beats` (set N vs set N last time) + `Store.setPRs(exId, k, sets)` → `[setId: SetPR]` (chip, `best`
   = the old `prFor` best ever → trophy in the chip). Used by `SetRows` (exercise screen), Today's `PRSticker`, the tick's PR
@@ -19,9 +22,11 @@ Lukas asked for two things; both built, checked in the Simulator (light + dark) 
   Rules and his choices: DECISIONS → "PRs per set and last week's values".
 - **Suggestions:** `Store.suggest` order is now typed → same set last time → closest done set above → last time's last set.
   "Log the N unticked sets as shown" on Finish follows it.
-- Not felt on the phone yet: ask how the PR chips feel (too many orange rows?) after he presses ▶.
+- The divider between set rows is drawn behind each row (`.background(alignment: .top)` in `SetRows`), so a chip poking
+  up over the line covers it (Lukas sent a screenshot of the line crossing "+1 rep").
+- Not felt on the phone yet: ask how the PR chips feel (too many orange rows?).
 
-## Look: "Scoreboard that plays" (2026-11-14 → 20, local commits after `c266c19`, not pushed)
+## Look: "Scoreboard that plays" (2026-11-14 → 20, commits after `c266c19`, pushed 2026-11-30)
 Lukas asked for more flourish in the moments that matter, picked a mix of two mocked-up directions (scoreboard numbers + lively
 celebrations) and approved an 8-step list. All built, checked in light/dark and frame by frame, tests pass.
 - **Numbers:** `Font.num` / `.numFont(size, weight, cap:)` / `NumText` (Theme.swift): heavy SF Rounded digits that follow Dynamic Type
@@ -42,7 +47,7 @@ celebrations) and approved an 8-step list. All built, checked in light/dark and 
   images. Playwright's Chromium lacks SF Rounded, so WebKit was used. Those scripts lived in the session scratchpad and are gone;
   recreate if he wants mockups again (it took ~15 minutes).
 
-## Cleanup and redraws (2026-11-14, 4 local commits after `8de76cf`, not pushed)
+## Cleanup and redraws (2026-11-14, 4 commits after `8de76cf`, pushed 2026-11-30)
 Lukas asked for cleanup and speed with nothing visible changing. Done, and checked against the previous build with the
 same data and the same scripted taps (Release, `-perfData 104 -perfLog 1`): every recorded animation (open an exercise,
 swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame.
@@ -102,13 +107,16 @@ swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame
 - **Auto-renew (2026-11-24):** an hourly launchd job on this Mac re-signs and installs the latest commit on Lukas's iPhone
   over Wi-Fi when under 3 days of the free 7-day signature are left (README → "It renews itself"; `dev/auto-install.sh`).
   So **every commit on `main` reaches his phone within ~4 days, without ▶**: don't commit half-finished work to main.
-  Log: `~/Library/Application Support/TrainingAutoInstall/log.txt`.
+  Log: `~/Library/Application Support/TrainingAutoInstall/log.txt`. It has worked twice on its own (24 Nov, 29 Nov). On
+  29 Nov the install failed twice before working an hour later (the phone was listed but not ready, probably locked);
+  the hourly retry covers that, nothing to fix. It builds `main` from its own mirror, updated by `.git/hooks/post-commit`
+  (only commits on `main`; hooks aren't in git, so after a fresh clone run `dev/auto-install.sh --setup` again).
+  Commits made another way (a merge, a rebase, `git pull`) don't run post-commit: re-run `--setup` to refresh the mirror.
 - Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 72 unit tests pass. Lukas has the project
-  open in Xcode with his Team set; he presses ▶ to put it on his iPhone (every native change needs ▶ again).
-- `main` is at `5af7f94` "native: review fixes, notes for the new look" (the look: `d8285d1`…; before that the cleanup after
-  `8de76cf` and `a745eb9` "native: performance and battery"). Everything native is committed; **nothing is pushed.**
-  `CLAUDE.md` has an uncommitted edit by Lukas, and there are stray `.DS_Store` files: leave both alone. Pushing only publishes
-  the folder on GitHub Pages; it doesn't change the web app. Commit style: `native: <what>` + bullets.
+  open in Xcode with his Team set; ▶ still works for an instant install, otherwise auto-renew brings commits within ~4 days.
+- Everything is pushed (2026-11-30, at Lukas's request), including his own CLAUDE.md edit; `.DS_Store` is now in
+  `.gitignore`. Pushing β work only publishes the `ios-native/` folder on GitHub Pages; it doesn't change the web app.
+  Commit style: `native: <what>` + bullets. Pushing from this Mac works (HTTPS, token in the keychain).
 - `GoogleService-Info.plist` is in `Training/` (Lukas registered the iOS app in Firebase on 2026-11-11), so sign-in works.
   Whether he has signed in with his real account on the β app is unknown: ask before testing anything that would touch it.
 - Lukas tests on his iPhone and reports by feel (he sent a screen recording for the kg ↔ Reps bug). He confirmed

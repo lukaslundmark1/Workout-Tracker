@@ -1,4 +1,8 @@
-# Training tracker: instructions for Claude Code
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Training tracker: instructions for Claude Code
 
 Read this first, then `docs/DECISIONS.md` (the full feature and design history; every "why" is there) and `dev/README.md` (test tools and performance rules).
 
@@ -15,7 +19,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 ## How Lukas works (important)
 - **He doesn't read code.** Reply in plain language and keep it short. Say what changed and what he needs to do. Don't describe code.
 - **He wants a say in features and UI.** Ask before any big UX decision and offer concrete options. Small things and bug fixes he reports: just do them.
-- **Pushing:** bug fixes and small requested changes have been pushed directly. For bigger features, or whenever he says "don't push until I approve", let him try it locally first (see "Letting Lukas try a change") and push only after he says so.
+- **Pushing:** pushing from this Mac works (HTTPS, his fine-grained token is in the macOS keychain). Bug fixes and small requested changes have been pushed directly. For bigger features, or whenever he says "don't push until I approve", let him try it locally first (see "Letting Lukas try a change") and push only after he says so.
 - He tests on his **iPhone in dark mode**, using the installed app. After a push he fully closes and reopens it. Since v0.26 it may also reload itself a second or two after opening. He sends screenshots of problems.
 - **He rejects over-engineering.** Things removed at his request: plate calculator, keep-screen-on, countdown rest timer (replaced by a stopwatch that counts up), Exercises section on profiles, an end-of-workout page. Scheduling took three tries; the current design is the one he accepted. Don't bring removed things back.
 - He wants it to feel native, not "websitey". That's why the app has its own number pad (iOS adds a toolbar and AutoFill to web inputs), spring animations and haptics.
@@ -23,7 +27,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 
 ## Files
 - `index.html`: the page, all the CSS, and the Content-Security-Policy meta tag. **No inline `<script>` and no `onclick=""`**, because the CSP blocks them. All code lives in app.js.
-- `app.js`: all the code (~3,700 lines, one classic script). Rough order:
+- `app.js`: all the code (~4,000 lines, one classic script). Rough order:
   1. storage (sets are saved per month)
   2. dates (memoised formatters)
   3. helpers and the **set index `ix()`**
@@ -59,6 +63,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - `build.py`: **run `python3 build.py` once before every commit that changes app.js, index.html or sw.js.** It stamps `app.js?v=<hash>` into index.html, rewrites the file list in sw.js, bumps the cache name so installed apps update, and checks the CSP is still there.
 - `dev/`: test tools that aren't part of the app (details in `dev/README.md`).
 - `native/`: the iPhone app shell (Capacitor) that loads the live site; Lukas builds it in Xcode on his MacBook and re-runs it weekly (free Apple ID). See `native/README.md`. In app.js, native-only behaviour is behind `NATIVE`; the web app must keep working without it. If you change anything in `native/`, tell Lukas to run `npx cap sync ios` and rebuild.
+- `ios-native/`: "Training β", a fully native SwiftUI rebuild (iOS 26+) using the same Firebase data. Separate from the web app and `native/`; see "Working on Training β" below.
 
 ## Rules that keep things working
 - **Logged sets:** always look them up through the index: `setsOf(exId, day)`, `setsOn(day)`, `hasSets(day)`, `exSets(exId)`, `exDates(exId)`, `prevDateOf(exId, day)`. Never filter `data.sets` in screen code. Add sets with `data.sets.push(...)`. Remove sets by assigning a new array (`data.sets = data.sets.filter(...)`). Never splice or reorder in place. Editing weight or reps of an existing set in place is fine.
@@ -90,8 +95,16 @@ Start the local servers in the same command as the tests if your shell kills bac
 ## Letting Lukas try a change before it goes live
 The claude.ai sessions used a preview page; that doesn't exist here. Instead, serve the repo on this machine (`python3 -m http.server 8765 --bind 0.0.0.0`) and give him `http://<this computer's local IP>:8765` to open in Safari on his iPhone, on the same Wi-Fi. Sign-in won't work there, because only the github.io domain is authorised in Firebase, but everything else does. If he wants to test on the real installed app, push and he reopens it.
 
+## Working on Training β (`ios-native/`)
+Active work since 2026-11-12. Start with `ios-native/HANDOFF.md` (where it stands, code map, everything learned about testing it), then `docs/NATIVE-REBUILD.md`. Don't touch the web app or `native/` for β work. Lukas gets a new β build on his phone by pressing ▶ in Xcode, or automatically within ~4 days: this Mac re-signs and installs the latest commit on `main` by itself (`ios-native/README.md` → "It renews itself"), so don't commit half-finished work to `main`.
+- Build only: `ios-native/dev/run-sim.sh`. Build, install and launch: `ios-native/dev/run-sim.sh launch <UDID>` (`CONF=Release` for the optimised build, e.g. performance checks with `-perfData 104 -perfLog 1`).
+- Tests: `xcodebuild test -project ios-native/Training.xcodeproj -scheme Training -destination 'platform=iOS Simulator,name=iPhone 17'`; one test: add `-only-testing:TrainingTests/<Class>/<method>`. Expected values for ported logic come from app.js itself (run it in node), not by hand.
+- **Lukas may be using the booted Simulator.** Use a second one (iPhone 17 `E641F2E5-E089-4733-A07E-CFB29E612F7F`), drive it with the iOS Simulator tool, and shut it down afterwards.
+- If builds fail with "There is no Info.plist found at …/SourcePackages/artifacts/…", macOS cleaned part of the build folder: `rm -rf "$TMPDIR/training-native-dd"` and build again.
+- Animations: record with `xcrun simctl io <UDID> recordVideo --codec=h264 --force out.mp4` (stop with `kill -INT`), then `swift ios-native/dev/frames.swift out.mp4 <existing dir> 20 4` and `swift ios-native/dev/montage.swift <dir> <first> <last> <step> <cropTop> out.png`, and look at the frames. Screenshots alone hide hitches.
+- Colours: sheets use iOS's own sheet colours in dark mode (#1c1c1e / #2c2c2e via `Color.bg` / `Color.card`); the main tabs stay black. Small pop-ups over the exercise screen are drawn by the page (`PopUpHost`), not sheets; views inside close with the `popUpClose` environment value, never `dismiss` (which would close the exercise screen). The why is in HANDOFF and DECISIONS.
+
 ## Open items and ideas he hasn't decided on
-- **Fully native SwiftUI rebuild ("Training β", `ios-native/`):** in progress. Start with `ios-native/HANDOFF.md` (where it stands, what's next, how to build and test it), then `docs/NATIVE-REBUILD.md`. Same Firebase data format; don't touch the web app or `native/`.
 - Ask how v0.26 (the big performance update) feels on his iPhone: opening, swiping between exercises, ticking sets.
 - Not confirmed: the admin doc `admins/<his uid>` in Firestore (lets him remove anyone's shared database entries), and the account hardening steps (2-step verification on Google and GitHub, restricting the Firebase API key to the github.io site, etc.; see DECISIONS.md → Security).
 - Coaching switch: a friend can add workouts to your calendar (per-friend permission, off by default).
