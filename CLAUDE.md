@@ -17,7 +17,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
 
 ## How Lukas works (important)
-- **He doesn't read code.** Reply in plain language and keep it short. Say what changed and what he needs to do. Don't describe code.
+- **Replies can be technical, but keep them high level and short** (since 2026-11-30): what changed, the approach and any assumptions or trade-offs, and what he needs to do. No line-by-line code walkthroughs.
 - **He wants a say in features and UI.** Ask before any big UX decision and offer concrete options. Small things and bug fixes he reports: just do them.
 - **Pushing:** pushing from this Mac works (HTTPS, his fine-grained token is in the macOS keychain). Bug fixes and small requested changes have been pushed directly. For bigger features, or whenever he says "don't push until I approve", let him try it locally first (see "Letting Lukas try a change") and push only after he says so.
 - He tests on his **iPhone in dark mode**, using the installed app. After a push he fully closes and reopens it. Since v0.26 it may also reload itself a second or two after opening. He sends screenshots of problems.

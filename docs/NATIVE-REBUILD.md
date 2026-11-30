@@ -27,7 +27,7 @@ Why: the current iPhone app (`native/`) is a Capacitor shell around the web app.
 4. **Firestore rules stay as they are** (`firestore.rules`). If a change is ever needed, tell Lukas exactly what to click (CLAUDE.md).
 5. **Ask before big UX decisions**, offering concrete options. Native iOS conventions are welcome where they're better
    (e.g. real `NavigationStack`, `.sheet` with detents, swipe-to-delete), but say what changes and let him choose.
-6. Plain language to Lukas, short, no code talk. Commit messages: `native: <what>` then bullets, with the session's attribution lines.
+6. Replies to Lukas: technical is fine, but high level and short (since 2026-11-30; plain language before). Commit messages: `native: <what>` then bullets, with the session's attribution lines.
 
 ## 3. How to work on it (important: building)
 - A SwiftUI app can't be compiled or run without a Mac. **Best setup: run Claude Code on Lukas's MacBook** (the Claude desktop app's

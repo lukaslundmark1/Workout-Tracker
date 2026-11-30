@@ -372,7 +372,7 @@ account untouched); the stale-sync-state case above.
 - Things slide up from the bottom and go back down; Apple's design language, springs with weight, haptics everywhere.
 - He judges by feel and reports bugs precisely ("dots hop in", "quick deletes reappear"); reproduce before fixing.
 - Small UI changes: just do them. He liked: sheets, grey = in the summary, chart ranges, Add exercise at the top.
-- Plain language, short, no code talk. Commit messages `native: <what>` + bullets.
+- Replies: technical is fine, but high level and short (since 2026-11-30). Commit messages `native: <what>` + bullets.
 - He's happy to make product calls when given 2–4 concrete options with a recommendation (AskUserQuestion worked well);
   he picked the native-only route for things the web app can't represent.
 - He tests by feel on the real phone and reports several issues at once; fix all, verify each in the Simulator.
