@@ -1,7 +1,7 @@
 # Rules the web app shares with Training β (ios-native/) must give the same results in both.
 # These are β's own test cases (ios-native/TrainingTests/LogicTests.swift: testPersonalRecords, testBeatsLastTime,
 # testSetPRs, testSuggestions, PRChipTests; DayGroupsTests and SessionTests since v0.33), run against app.js, plus the
-# compatibility rules for days β changed (moved plan workouts). Usage: serve the repo on 8765, then python3 dev/test-shared.py [port]
+# compatibility rules for days β changed (moved plan workouts), and β's backup fixture (SanitizeTests). Usage: serve the repo on 8765, then python3 dev/test-shared.py [port]
 import asyncio, datetime, json, sys
 from playwright.async_api import async_playwright
 
@@ -279,6 +279,23 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(500)
         res = await pg.evaluate(JS)
+        # Backups: the web app's cleaning must give what β's SanitizeTests expect (the same fixture), and β's extras
+        # (w, v, moved, away, sessions) must survive an export + import (v0.35.1)
+        fx = __file__.rsplit('/', 2)[0] + '/ios-native/TrainingTests/Fixtures/'
+        res += await pg.evaluate('''([messy, want]) => {
+          const out = [], eq = (n, g, w) => { g = JSON.stringify(g); w = JSON.stringify(w); out.push([n, g === w, g, w]); };
+          eq('backup: messy fixture cleans like β expects', cleanBackup(JSON.parse(messy)), JSON.parse(want));
+          const d = { exercises: [{ id: 'a', name: 'A' }], workouts: [], plans: [], settings: {},
+            days: { '2026-11-10': { items: [{ exId: 'a', sets: 2, w: 'w1' }], workouts: [{ id: 'w1', name: 'Push', moved: true }], session: { start: 1, end: 3 },
+                                    sessions: { w1: { start: 1, end: 3 } } },
+                    '2026-11-12': { items: [], workouts: [], plan: { id: 'p', index: 0 }, pinned: true, away: '2026-11-10' } },
+            sets: [{ id: 's', exId: 'a', date: '2026-11-10', slot: 0, weight: 50, reps: 5, ts: 2, w: 'w1', v: ['ABC-1/L0/001'] }] };
+          const back = cleanBackup(JSON.parse(JSON.stringify(migrate(JSON.parse(JSON.stringify(d))))));
+          eq('backup: set keeps w and v', [back.sets[0].w, back.sets[0].v], ['w1', ['ABC-1/L0/001']]);
+          eq('backup: day keeps item w, moved, sessions', [back.days['2026-11-10'].items[0].w, back.days['2026-11-10'].workouts[0].moved, back.days['2026-11-10'].sessions], ['w1', true, { w1: { start: 1, end: 3 } }]);
+          eq('backup: day keeps away', back.days['2026-11-12'].away, '2026-11-10');
+          return out;
+        }''', [open(fx + 'messy-backup.json').read(), open(fx + 'messy-backup.cleaned-by-app-js.json').read()])
         bad = [r for r in res if not r[1]]
         for name, ok, got, want in res:
             if not ok: print(f'FAIL {name}: got {got}, want {want}')

@@ -263,6 +263,17 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Backups keep β's extras; β's plan footnote (web v0.35.1, 2026-12-01, Lukas)
+- **Importing a backup keeps β's extras in both apps** (it used to drop them, so a restored backup lost which workout each set
+  and exercise belonged to, set videos, moved workouts and per-workout timers): `w` on sets and on a day's exercises, `v` on
+  sets (at most 20 ids, each 1–300 characters), `moved` on a day's workout, `away` on a day (a date, else ""), `sessions`
+  (at most 20, keys in JS sort order, cleaned like `session`). Only the backup path keeps them; friends' training is cleaned
+  as before. The shared fixture (`ios-native/TrainingTests/Fixtures/messy-backup*.json`) has messy versions of every extra;
+  its expected file is regenerated from app.js, β's SanitizeTests compares against it, and `dev/test-shared.py` now runs it
+  against app.js too, plus an export → import round trip in each app.
+- **β's plan screen footnote** said "tap "Move back a day"" (gone since Move per workout); it now reads like the web's:
+  "Can't make a day? Open it in Today and tap Move on the workout: only that workout moves, the rest of the plan stays where it is."
+
 ## Web app: the rest of the β list (v0.35, 2026-12-01, Lukas)
 Step 5 of `docs/WEB-HANDOFF.md`. Lukas chose (2026-12-01) **menus like β** for Settings.
 - **Opening the calendar looked buggy (Lukas, v0.34 in Safari).** Cause, seen in both WebKit and Chromium: the page was

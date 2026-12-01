@@ -5,16 +5,16 @@
   null
  ],
  "sets":[
-  {"id":"s1","exId":"x1","date":"2026-11-11","slot":"2","weight":"82.5","reps":7.6,"ts":1762880100000},
-  {"id":"s2","exId":"x1","date":"2026-11-11","slot":99,"weight":-5,"reps":null,"ts":"abc"},
+  {"id":"s1","exId":"x1","date":"2026-11-11","slot":"2","weight":"82.5","reps":7.6,"ts":1762880100000,"w":"w1<x>","v":["ABC-1/L0/001","",5,"LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL","local:42"]},
+  {"id":"s2","exId":"x1","date":"2026-11-11","slot":99,"weight":-5,"reps":null,"ts":"abc","w":7,"v":"nope"},
   {"id":"s3","exId":"x1","date":"11/11/2026","slot":0,"weight":80,"reps":5,"ts":1},
-  {"id":"s4","exId":"x1","date":"2026-11-10","weight":1e9,"reps":2.5,"ts":2}
+  {"id":"s4","exId":"x1","date":"2026-11-10","weight":1e9,"reps":2.5,"ts":2,"w":"","v":[]}
  ],
  "days":{
-  "2026-11-11":{"items":[{"exId":"x1","sets":null},{"exId":"b:benchpress","sets":"4"},{"sets":3}],"workouts":[{"id":"w1","name":"Push"},{"name":"x"}],"session":{"start":1762880000000,"end":null},"plan":{"id":"p1","index":2.4},"pinned":1,"rest":0,"absorb":"round"},
+  "2026-11-11":{"items":[{"sets":3,"w":"zz"},{"exId":"x1","sets":null,"w":"w1"},{"exId":"b:benchpress","sets":"4","w":""}],"workouts":[{"name":"x","moved":true},{"id":"w1","name":"Push","moved":1}],"session":{"start":1762880000000,"end":null},"plan":{"id":"p1","index":2.4},"pinned":1,"rest":0,"absorb":"round","away":"2026-11-14","sessions":{"w1":{"start":"100","end":200},"":{"start":5,"end":null},"bad":[1],"z<":{"start":1},"w1<":{"start":9}}},
   "bad-key":{"items":[]},
   "2026-11-12":"nope",
-  "2026-11-13":{"absorb":"later","session":{"start":"5","end":"6"}}
+  "2026-11-13":{"absorb":"later","session":{"start":"5","end":"6"},"away":"soon","sessions":[1,2]}
  },
  "workouts":[{"id":"w1","name":" ","items":[{"exId":"x1","sets":20},{"exId":"b:benchpress"}]}],
  "plans":[{"id":"p1","name":"PPL","weeks":99,"days":[{"workoutId":"w1"},null,{"workoutId":""}]}],

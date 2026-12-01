@@ -56,7 +56,7 @@ struct PlanView: View {
                         if end == nil || k < end! { comingRow(k) }
                     }
                 } header: { Text("Coming up") } footer: {
-                    Text("Missed a workout? It waits for you and the rest moves along. Can't make a day? Open it in Today and tap “Move back a day” to choose how far the change reaches. On a rest day you can do your next workout early.")
+                    Text("Missed a workout? It waits for you and the rest moves along. Can't make a day? Open it in Today and tap Move on the workout: only that workout moves, the rest of the plan stays where it is.")
                 }
                 Section {
                     Button("End plan", role: .destructive) { Haptics.warn(); confirmEnd = true }

@@ -3061,7 +3061,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.35';
+const APP_VERSION = '0.35.1';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -3714,6 +3714,35 @@ function cleanPlan(p) {
   return { id: cl.id(p.id), name: cl.text(p.name, 60).trim() || 'Plan', weeks: cl.int(p.weeks, 0, 52),
     days: (Array.isArray(p.days) ? p.days : []).slice(0, 120).map(d => ({ workoutId: d && d.workoutId ? cl.id(d.workoutId) : null })) };
 }
+/* A backup also keeps β's extras (since v0.35.1; both apps, same rules): which workout a set or a day's exercise belongs to
+   (`w`), a set's videos (`v`: Photos ids, at most 20, each 1–300 characters), a moved workout (`moved`), where a day's plan
+   workout went (`away`: a date, or "" for an emptied plan day) and each workout's own timer (`sessions`, at most 20). */
+function backupSet(raw) {
+  const out = cleanSet(raw);
+  if (!out) return null;
+  if (typeof raw.w === 'string') out.w = cl.id(raw.w);
+  if (Array.isArray(raw.v)) { const v = raw.v.filter(x => typeof x === 'string' && x.length > 0 && x.length <= 300).slice(0, 20); if (v.length) out.v = v; }
+  return out;
+}
+const cleanSession = x => { const o = { start: cl.num(x.start, 0, 9e15) }; if (x.end != null) o.end = cl.num(x.end, 0, 9e15); return o; };
+function backupDays(days) {
+  const out = cleanDays(days);
+  for (const k in out) {
+    const raw = days[k], d = out[k];
+    // (cleanDay keeps items and workouts in order, dropping the same ones every time, so they line up again here)
+    const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 60).filter(i => i && i.exId);
+    items.forEach((i, n) => { if (typeof i.w === 'string') d.items[n].w = cl.id(i.w); });
+    const wos = (Array.isArray(raw.workouts) ? raw.workouts : []).slice(0, 10).filter(w => w && w.id);
+    wos.forEach((w, n) => { if (w.moved) d.workouts[n].moved = true; });
+    if (typeof raw.away === 'string') d.away = cl.date(raw.away) || '';
+    if (raw.sessions && typeof raw.sessions === 'object' && !Array.isArray(raw.sessions)) {
+      const ss = {};
+      Object.keys(raw.sessions).sort().slice(0, 20).forEach(g => { const x = raw.sessions[g]; if (x && typeof x === 'object' && !Array.isArray(x)) ss[cl.id(g)] = cleanSession(x); });
+      d.sessions = ss;
+    }
+  }
+  return out;
+}
 // A whole backup file (Settings → Import)
 function cleanBackup(d) {
   const settings = d.settings && typeof d.settings === 'object' ? d.settings : {};
@@ -3721,8 +3750,8 @@ function cleanBackup(d) {
     ? { planId: cl.id(d.activePlan.planId), begin: d.activePlan.begin, start: d.activePlan.start } : null;
   return {
     exercises: d.exercises.map(cleanExercise).filter(Boolean),
-    sets: d.sets.map(cleanSet).filter(Boolean),
-    days: cleanDays(d.days),
+    sets: d.sets.map(backupSet).filter(Boolean),
+    days: backupDays(d.days),
     workouts: (Array.isArray(d.workouts) ? d.workouts : []).map(cleanWorkout).filter(Boolean),
     plans: (Array.isArray(d.plans) ? d.plans : []).map(cleanPlan).filter(Boolean),
     activePlan: ap,

@@ -146,11 +146,11 @@ inline confirm.
 - **Liquid Glass and Apple's sheets:** closest is the web's blur tuned to β's look, and its own sheets (step 4).
 - **Native menus:** Settings draws its own small iOS-style menu (v0.35); not Apple's real one.
 
-## Small things noticed on the way (not done)
-- β's plan screen footnote (`ios-native/Training/UI/Workouts/PlanViews.swift`) still tells you to tap "Move back a day";
-  the web's now says Move. Fix in a β session.
-- Neither app's backup import keeps β's extras (`w`, `moved`, `away`, `sessions`, `v`): both sanitizers drop them, so the apps
-  agree, but a restored backup loses which workout a set was in and set videos. Change both together if Lukas wants it.
+## Small things noticed on the way
+- ✅ (v0.35.1, 2026-12-01) β's plan screen footnote said "Move back a day"; it now has the web's wording (tap Move on the workout).
+- ✅ (v0.35.1) Backups keep β's extras in both apps (`w`, `v`, `moved`, `away`, `sessions`), same cleaning rules
+  (app.js `backupSet` / `backupDays`, β `Clean.backupSet` / `Clean.backupDays`), checked by β's SanitizeTests fixture in
+  both apps (`dev/test-shared.py` runs it against app.js).
 
 ## How to work on it (what worked this session)
 - Test tools: see CLAUDE.md → Testing (a venv with Playwright + Pillow and acorn in the scratchpad; run dev scripts with the

@@ -138,6 +138,50 @@ nonisolated enum Clean {
         return Plan(id: id(p["id"]), name: name.isEmpty ? "Plan" : name, weeks: int(p["weeks"], 0, 52), days: Array(days))
     }
 
+    /// A backup also keeps this app's extras (both apps, same rules; app.js `backupSet` / `backupDays`): which workout a set or a
+    /// day's exercise belongs to (`w`), a set's videos (`v`: at most 20, each 1–300 UTF-16 units), a moved workout (`moved`),
+    /// where a day's plan workout went (`away`: a date, or "" for an emptied plan day) and each workout's timer (`sessions`, at most 20).
+    static func backupSet(_ v: Any?) -> LoggedSet? {
+        guard var out = set(v), let raw = v as? [String: Any] else { return nil }
+        if let w = raw["w"] as? String { out.w = id(w) }
+        if let a = raw["v"] as? [Any] {
+            let vs = a.compactMap { $0 as? String }.filter { !$0.isEmpty && $0.utf16.count <= 300 }.prefix(20)
+            if !vs.isEmpty { out.v = Array(vs) }
+        }
+        return out
+    }
+    private static func session(_ x: [String: Any]) -> Session {
+        var o = Session(start: num(x["start"], 0, 9e15))
+        if x["end"] != nil && !(x["end"] is NSNull) { o.end = num(x["end"], 0, 9e15) }
+        return o
+    }
+    static func backupDays(_ v: Any?) -> [String: Day] {
+        var out = days(v)
+        let rawDays = (v as? [String: Any]) ?? [:]
+        for k in Array(out.keys) {
+            guard let raw = rawDays[k] as? [String: Any], var d = out[k] else { continue }
+            // (day() keeps items and workouts in order, dropping the same ones every time, so they line up again here)
+            let items = ((raw["items"] as? [Any]) ?? []).prefix(60).compactMap { x -> [String: Any]? in
+                guard let i = x as? [String: Any], truthy(i["exId"]) else { return nil }; return i
+            }
+            for (n, i) in items.enumerated() where n < d.items.count { if let w = i["w"] as? String { d.items[n].w = id(w) } }
+            let wos = ((raw["workouts"] as? [Any]) ?? []).prefix(10).compactMap { x -> [String: Any]? in
+                guard let w = x as? [String: Any], truthy(w["id"]) else { return nil }; return w
+            }
+            for (n, w) in wos.enumerated() where n < d.workouts.count { if truthy(w["moved"]) { d.workouts[n].moved = true } }
+            if let a = raw["away"] as? String { d.away = date(a) ?? "" }
+            if let ss = raw["sessions"] as? [String: Any] {
+                var m: [String: Session] = [:]
+                for g in ss.keys.sorted(by: jsLess).prefix(20) { if let x = ss[g] as? [String: Any] { m[id(g)] = session(x) } }
+                d.sessions = m
+            }
+            out[k] = d
+        }
+        return out
+    }
+    /// JS's default sort order for strings (UTF-16 code units)
+    private static func jsLess(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }
+
     /// A whole backup file (Settings → Import). nil when it isn't a Training backup.
     static func backup(_ json: Data) -> AppData? {
         guard let d = (try? JSONSerialization.jsonObject(with: json, options: [.fragmentsAllowed])) as? [String: Any],
@@ -145,8 +189,8 @@ nonisolated enum Clean {
         let st = (d["settings"] as? [String: Any]) ?? [:]
         var out = AppData()
         out.exercises = exercises.compactMap(exercise)
-        out.sets = sets.compactMap(set)
-        out.days = days(d["days"])
+        out.sets = sets.compactMap(backupSet)
+        out.days = backupDays(d["days"])
         out.workouts = ((d["workouts"] as? [Any]) ?? []).compactMap(workout)
         out.plans = ((d["plans"] as? [Any]) ?? []).compactMap(plan)
         if let ap = d["activePlan"] as? [String: Any], let begin = date(ap["begin"]), let start = date(ap["start"]) {
