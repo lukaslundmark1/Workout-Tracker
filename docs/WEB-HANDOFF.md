@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-12-01 by the session that built **v0.33** (step 3 below). Read `../CLAUDE.md` first (how Lukas works,
+Updated 2026-12-01 by the session that built **v0.34** (step 4 below); v0.34 is live. Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
 the code wins). **Don't change anything in `ios-native/`.**
@@ -25,7 +25,11 @@ His rules for this work:
   Scoreboard that plays look (v0.32)"). Lukas tried v0.32 on his iPhone and approved it on 2026-11-30.
 - **Step 3 = v0.33 is committed and live** (Lukas approved it on 2026-12-01). What changed: DECISIONS → "Web app: days hold
   workouts, Move, the pausable timer (v0.33)".
-- **Next: step 4 (v0.34).** It's marked ⚠️: ask Lukas about hiding the tab bar on sheet screens before building it.
+- **Step 4 = v0.34 is committed and live** (Lukas tried it in Safari and said push on 2026-12-01; DECISIONS → "Web app:
+  sheets, the Finish card, the calendar from the month name (v0.34)"). Lukas chose to hide the tab bar on sheet screens like β.
+  He reported two things he doesn't like, fine to fix in step 5 (they're its first two items): opening the calendar looks
+  very buggy, and the highlight when you tap an exercise.
+- **Next: step 5 (v0.35).**
 - Known bug, fixed in step 5 by design: a downward swipe on the number pad also drags the exercise page down (see step 5).
 - After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
 
@@ -77,7 +81,10 @@ workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausab
   against v0.32 (the old walk must still give the same schedules for days without the new fields).
 - Long-press (0.3 s) to pick a row up, ≡ drags straight away; haptics on pick-up/pass/drop where the web can.
 
-### Step 4 · v0.34: sheets, dark-mode sheet colours, Finish pop-up, calendar from the month name, tab icons
+### ✅ Step 4 · v0.34: sheets, dark-mode sheet colours, Finish pop-up, calendar from the month name, tab icons (built, see DECISIONS)
+Lukas chose "like β: hide it" for the tab bar (2026-12-01). Everything below is in v0.34; the week strip already matched.
+Left for later: β's real sheet physics (rubber-band, stacking more than two) can't be copied; a third-level screen shows the
+tab's first screen behind it, not the sheet under it.
 - **⚠️ Sheets:** in β the exercise screen, History, summary, calendar, plan view, editors, profiles and the exercise page are
   sheets: they slide up over everything, **cover the tab bar**, have a grabber and a ⌄/✕, and use iOS's sheet colours in dark mode
   (#1c1c1e background, #2c2c2e cards; light mode unchanged). The main tabs stay black. The web draws these as black pages with
@@ -95,6 +102,20 @@ workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausab
 - **Tab bar icons:** filled like β's (person.2.fill, a dumbbell, list.bullet, gear.fill; Today keeps the date page).
 
 ### Step 5 · v0.35: the rest
+**Fix first (Lukas, 2026-12-01, on v0.34 in Safari on his iPhone):**
+- **Opening the calendar "looks very buggy".** It looked fine in Chromium, so see it in WebKit/Safari first (Playwright's
+  `webkit`, or ask Lukas for a screen recording). Likely causes, in `renderCalendar()` (app.js) and `go()`: the jump to the
+  start month is a `window.scrollTo` in a `requestAnimationFrame` while the sheet slides up (Safari may paint the top months
+  first, or scrolling the page mid-slide shows); months off screen use `content-visibility: auto` and may pop in during the
+  slide; ~37 months are laid out at once. Ideas: build the list so the start month is already in place (e.g. draw only the
+  months from the start month on, then add the earlier ones above once the slide has finished, keeping the scroll position
+  steady), or open it without the scroll jump. β: `UI/Today/CalendarSheet.swift` (starts at its month with `scrollPosition`).
+- **The highlight when you tap an exercise** (Today rows; "same thing here", i.e. fine to fix now). Find exactly what flashes:
+  the row's `:active` background (`var(--card2)`), the iOS tap highlight, or the press scale. β's rows don't flash grey; check
+  `UI/Today/DayExerciseList.swift` for how a row reacts to a press and match it (the calendar days in β scale to .88 on press).
+  If unsure what he means, ask him for a screenshot.
+
+**Then:**
 - Exercises tab: **Add exercise right under the search field**; rows say "Last logged today / yesterday / Sat 28 Nov".
 - Exercise page: **chart ranges 3M / 6M / 1Y / All** under the chart (remembered; default All; "Latest" is always the latest
   session; change and Best are for the range; "No sessions in the last 3 months."). β: `ExerciseDetail.swift`, DECISIONS →
@@ -145,6 +166,8 @@ workout", "days hold workouts, Move replaces Move back", "reorder, trash, pausab
   402 × 874; a tap during a sheet's slide is often lost, take a screenshot first). `xcrun simctl ui <UDID> appearance light|dark`.
   Detach the panel and `xcrun simctl shutdown <UDID>` when done. For motion, record (see CLAUDE.md → Working on Training β).
 - Port logic by translating β's Swift line by line, then put β's test cases into `dev/test-shared.py`.
+- Write Playwright test output to a file (`> log 2>&1`), don't pipe it into `tail` under `timeout`: the browser keeps the pipe
+  open and the command seems to hang (cost the v0.34 session a lot of time).
 
 ## A prompt to start the next session
 > Read CLAUDE.md and docs/WEB-HANDOFF.md, then do the next step of making the web app match Training β.

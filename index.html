@@ -356,15 +356,16 @@
   /* Screen transitions: deeper screens slide up from the bottom, going back slides them down */
   #app { position: relative; z-index: 2; background: var(--bg); min-height: 100vh; }
   .ghost { position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 600px; padding: 0 16px; z-index: 1; pointer-events: none; background: var(--bg); overflow: hidden; contain: strict; }
-  .ghost.top { z-index: 3; box-shadow: 0 -10px 40px rgba(0,0,0,.15); border-radius: 28px 28px 0 0; }
-  .enter-up { animation: enterUp var(--dur-screen) var(--ease-screen); box-shadow: 0 -10px 40px rgba(0,0,0,.15); border-radius: 28px 28px 0 0; }
-  .recede { animation: recede var(--dur-screen) var(--ease-screen) forwards; }
+  .ghost.top { z-index: 3; box-shadow: 0 -10px 40px rgba(0,0,0,.15); border-radius: var(--sheet-r) var(--sheet-r) 0 0; }
+  .enter-up { animation: enterUp var(--dur-screen) var(--ease-screen); box-shadow: 0 -10px 40px rgba(0,0,0,.15); border-radius: var(--sheet-r) var(--sheet-r) 0 0; }
   .leave-down { animation: leaveDown var(--dur-screen) var(--ease-screen) forwards; }
+  /* Coming back: the screen underneath grows from where it waited behind the sheet (RECEDED / STACKED in app.js) */
   .under { animation: under var(--dur-screen) var(--ease-screen); }
+  .under-sheet { animation: underSheet var(--dur-screen) var(--ease-screen); }
   @keyframes enterUp { from { transform: translateY(100vh); } }
-  @keyframes recede { to { transform: scale(.94); opacity: .5; } }
   @keyframes leaveDown { to { transform: translateY(100vh); } }
-  @keyframes under { from { transform: scale(.94); opacity: .5; } }
+  @keyframes under { from { transform: scale(.96); opacity: .8; } }
+  @keyframes underSheet { from { transform: translateY(-8px) scale(.95); opacity: .72; } }
 
   /* Swiping */
   #app { overflow-x: clip; }
@@ -819,13 +820,81 @@
   .cal.mg-days .sel.here .num { background: var(--tint); color: #fff; border-radius: 12px; font-weight: 700; }
   .mg-days .here .dot.on { background: #fff; } .mg-days .here .dot.plan { box-shadow: inset 0 0 0 1.5px #fff; }
   @media (prefers-reduced-motion: reduce) { .wg-body, .wg-chev { transition: none; } .wgroup.toggled .wg-line, .capsule.wg-move { animation: none; } }
+
+  /* Sheet screens (v0.34, like Training β's page sheets): every screen above a tab's first one (the exercise screen,
+     History, summary, calendar, plans, editors, profiles…) is a sheet. It covers the tab bar, has a rounded top edge and a
+     grabber, uses iOS's sheet colours in dark mode (#1c1c1e, cards #2c2c2e; light mode unchanged), and the screen it came
+     from waits behind it, dimmed (#behind holds a snapshot of it; at rest only the strip above the sheet shows). */
+  :root { --sheet-top: max(12px, env(safe-area-inset-top)); --sheet-r: 36px; --sheet-bg: #f2f2f7; --sheet-card: #fff; --sheet-card2: #f2f2f7; --grabber: #c7c7cc; }
+  :root[data-theme="dark"] { --sheet-card2: #3a3a3c; --grabber: #5b5b5f; }
+  @media (prefers-color-scheme: dark) { :root[data-theme="system"] { --sheet-card2: #3a3a3c; --grabber: #5b5b5f; } }
+  :root.sheet-mode, :root.sheet-mode body { background: var(--sheet-bg); }
+  :root.sheet-mode #app, .ghost.sheetish { --bg: var(--sheet-bg); --card: var(--sheet-card); --card2: var(--sheet-card2);
+    background: var(--sheet-bg); border-radius: var(--sheet-r) var(--sheet-r) 0 0; padding-top: 8px; }
+  :root.sheet-mode #app { margin-top: var(--sheet-top); min-height: calc(100vh - var(--sheet-top)); }
+  :root.sheet-mode header.nav { top: var(--sheet-top); }
+  :root.sheet-mode #dock, :root.dock-hold #dock { transform: translateX(-50%) translateY(140%); opacity: 0; pointer-events: none; }
+  :root.sheet-mode #dockfade, :root.dock-hold #dockfade { opacity: 0; }
+  :root.sheet-mode #app::before, .ghost.sheetish::before, #grabber { content: ""; position: absolute; top: 5px; left: 50%; width: 36px; height: 5px; margin-left: -18px;
+    border-radius: 3px; background: var(--grabber); z-index: 7; pointer-events: none; }
+  #grabber { display: none; position: fixed; top: calc(var(--sheet-top) + 5px); z-index: 6; }
+  #behind.strip ~ #grabber { display: block; }
+  #behind { display: none; position: fixed; inset: 0; z-index: 1; background: #000; contain: strict; pointer-events: none; }
+  #behind.full, #behind.strip { display: block; }
+  #behind .ghost { transform-origin: 50% 0; }
+  #behind .ghost.b-root { border-radius: var(--sheet-r); }
+  #behind .ghost.b-root > header { visibility: hidden; }   /* above the sheet only its empty top shows, like iOS (its buttons would peek out) */
+  /* At rest: only what's above the sheet and around its rounded corners, drawn over the page so it stays put as you scroll */
+  #behind.strip { z-index: 5; bottom: auto; height: calc(var(--sheet-top) + var(--sheet-r));
+    -webkit-mask: linear-gradient(#000 0 0) top / 100% var(--sheet-top) no-repeat,
+      radial-gradient(circle at 100% 100%, transparent calc(var(--sheet-r) - .5px), #000 var(--sheet-r)) left bottom / var(--sheet-r) var(--sheet-r) no-repeat,
+      radial-gradient(circle at 0 100%, transparent calc(var(--sheet-r) - .5px), #000 var(--sheet-r)) right bottom / var(--sheet-r) var(--sheet-r) no-repeat;
+    mask: linear-gradient(#000 0 0) top / 100% var(--sheet-top) no-repeat,
+      radial-gradient(circle at 100% 100%, transparent calc(var(--sheet-r) - .5px), #000 var(--sheet-r)) left bottom / var(--sheet-r) var(--sheet-r) no-repeat,
+      radial-gradient(circle at 0 100%, transparent calc(var(--sheet-r) - .5px), #000 var(--sheet-r)) right bottom / var(--sheet-r) var(--sheet-r) no-repeat; }
+
+  /* Today: the month name opens the calendar (a blue ⌄ says so) */
+  .weekhead .cal-open { display: flex; align-items: baseline; gap: 7px; min-width: 0; text-align: left; transition: transform .45s var(--bounce); }
+  .weekhead .cal-open:active { transform: scale(.95); transition: transform .12s ease-out; }
+  .cal-open .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .cal-open .cal-chev { color: var(--tint); flex: none; display: flex; align-self: center; margin-top: 2px; }
+  /* Calendar sheet: months to scroll through (β's CalendarSheet) */
+  .nav.sheet-nav { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .nav.sheet-nav > :last-child { justify-self: end; }
+  .nav.sheet-nav b { font-size: 17px; font-weight: 600; }
+  .cal-months { display: flex; flex-direction: column; gap: 26px; padding: 4px 0 40px; }
+  .cal-months .mgrid { content-visibility: auto; }
+  .cal.cal-days button { padding: 0; height: 50px; justify-content: center; gap: 3px; transition: transform .35s var(--bounce); }
+  .cal.cal-days button:active { transform: scale(.88); transition: transform .1s ease-out; }
+  .cal.cal-days .num { width: auto; height: auto; line-height: 1.2; border-radius: 0; font-size: 18px; }
+  .cal.cal-days .past .num { color: var(--label2); }
+  .cal.cal-days .today .num { color: var(--red); font-weight: 700; }
+  .cal.cal-days .sel { background: var(--tint); border-radius: 14px; margin: 0 3px; }
+  .cal.cal-days .sel .num { color: #fff; font-weight: 700; background: none; }
+  .cal.cal-days .dot { width: 6px; height: 6px; } .cal.cal-days .dot.on { background: var(--label2); }
+  .cal.cal-days .sel .dot.on { background: #fff; } .cal.cal-days .sel .dot.plan { box-shadow: inset 0 0 0 1.5px #fff; }
+
+  /* Finish / Duration: one short card. "Started 20:36 · [1 h 05 min]" like an iOS Settings row; the value opens the wheels */
+  .dur-card { overflow: hidden; }
+  .dur-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 0 12px 0 18px; text-align: left; font-size: 17px; }
+  .dur-val { font-family: var(--rounded); font-weight: 500; font-variant-numeric: tabular-nums; padding: 6px 12px; border-radius: 17px; background: var(--fill); color: var(--label); transition: color .25s ease; }
+  .dur-card.open .dur-val { color: var(--tint); }
+  .dur-wheels { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-sheet) var(--ease-sheet); }
+  .dur-card.open .dur-wheels { grid-template-rows: 1fr; }
+  .dur-wheels > div { min-height: 0; overflow: hidden; opacity: 0; transition: opacity .1s ease-out; }
+  .dur-card.open .dur-wheels > div { opacity: 1; transition: opacity .2s ease-out .22s; }
+  .dur-wheels .wheels { border-top: .5px solid var(--sep); margin-left: 18px; padding-left: 0; }
+  .finish-summary + .group { margin-top: 0; }
+  @media (prefers-reduced-motion: reduce) { .dur-wheels, .dur-wheels > div, .dur-card.open .dur-wheels > div { transition: none; } }
 </style>
 </head>
 <body>
+<div id="behind" aria-hidden="true"></div>
 <div id="app"></div>
+<div id="grabber" aria-hidden="true"></div>
 <nav id="dock" class="glass" aria-label="Navigation"></nav>
 <div id="sheet" hidden></div>
 
-<script src="app.js?v=ca48cd611d"></script>
+<script src="app.js?v=25810cf09c"></script>
 </body>
 </html>

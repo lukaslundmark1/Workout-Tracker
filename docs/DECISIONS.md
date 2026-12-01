@@ -263,6 +263,37 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Web app: sheets, the Finish card, the calendar from the month name (v0.34, 2026-12-01, Lukas)
+Step 4 of `docs/WEB-HANDOFF.md`. Lukas chose (2026-12-01) to hide the tab bar on the deeper screens **like β**.
+- **Sheet screens:** every screen above a tab's first one (`DEPTH >= 1`: exercise screen, History, summary, calendar, add
+  exercise, database, plan view and editor, workout editor, exercise page, profiles) is drawn as a page sheet: `sheet-mode` on
+  `<html>` (set by `syncSheetMode()` at the end of every `render()`) gives `#app` a top margin (`--sheet-top`: the safe area,
+  at least 12 px), a rounded top (`--sheet-r` 36 px), a grabber, iOS's sheet colours in dark mode (`--bg` #1c1c1e, `--card`
+  #2c2c2e, `--card2` #3a3a3c inside the sheet; light mode unchanged) and slides the tab bar away (like the number pad does).
+- **What's behind:** `#behind` keeps a snapshot (a `ghost()`) of the screen the sheet came from, scaled to .96 and dimmed to .8
+  over black (light mode: grey above the sheet, dark mode: black, as β). A sheet opened on a sheet stacks: the first snapshot
+  hides and the sheet under it shows 8 px above the new one (`translateY(-8px) scale(.95)`, .72). Going back, the screen
+  underneath comes forward from exactly there (`@keyframes under / underSheet`, `underAt()` for pull-to-close). At rest only
+  the strip above the sheet and around its corners is drawn (`#behind.strip`, a CSS mask), above the page so it stays put while
+  the sheet scrolls (the web scrolls the whole page, not the sheet). Only the tab's first screen and the latest sheet are kept;
+  going back from a third-level screen shows the first screen behind (good enough, β pushes those inside one sheet anyway).
+  The top bar of the root snapshot is hidden so its buttons don't peek out above the sheet.
+- **Pull-to-close** also works by dragging a sheet's top bar when it's scrolled down (iOS lets you drag a sheet's bar); the
+  tab bar comes back only once the pull closes (`dock-hold`).
+- **Calendar:** the month name on Today has a blue ⌄ and opens the calendar (the calendar button is gone). It's β's
+  CalendarSheet: ✕, "Calendar", Today; months from the first trained month (at least a year back) to a year ahead, opening on
+  the selected day's month (or the shown week's); past days grey, today red, the selected day a blue rounded square, dot =
+  trained, ring = planned. Months off screen skip layout (`content-visibility`) with their exact height (84 + 50 px a row), so it
+  opens in the right place; 26 ms at 4× slowed CPU with two years of training.
+- **Finish / Duration** (β's FinishSheet look): one short card. Counts, the switch, then "Started 20:36 · [1 h 05 min]" like an
+  iOS Settings row; tapping the value opens the hour/minute wheels in the same card (open at first for a finished workout's
+  Duration); footnote "Ends at your last set, 20:15." or "The timer wasn't running." The numbers are the same as v0.33.
+- **Tab bar icons** filled like β's: two people, a dumbbell (Workouts), a list (Exercises), a gear; Today keeps its date page.
+- **Week strip:** already matched β (white capsule, black text for a selected day that isn't today; black/light grey in light
+  mode), nothing changed.
+- Tests: `test-gestures.py` checks the calendar, top-bar drag and a sheet on a sheet; `test-send.py` closes a sheet before
+  tapping the tab bar (it's hidden on sheets now).
+
 ## Web app: days hold workouts, Move, the pausable timer (v0.33, 2026-12-01, Lukas)
 Step 3 of `docs/WEB-HANDOFF.md`. Lukas said yes (2026-12-01) to doing it **exactly like β**: "Can't make it today", "Move
 back a day", "Undo move", "Do X today" and "Do it today" are gone from the web. Ported line by line from β's

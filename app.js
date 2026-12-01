@@ -181,7 +181,7 @@ const TRACK_B = [{ v: 'reps', label: 'Reps' }];
 const svg = (p, s = 22, sw = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ICON_BACK = svg('<path d="M15 5l-7 7 7 7"/>', 22, 2.4);
 const ICON_CHEV = svg('<path d="M9 6l6 6-6 6"/>', 14, 2.6);
-const ICON_CAL = svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>');
+const ICON_CHEV_DOWN = svg('<path d="M6 9.5l6 6 6-6"/>', 16, 3);
 const ICON_CAL_S = svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>', 16, 2.2);
 const ICON_FOLD = svg('<path d="M6 9l6 6 6-6"/>', 14, 3);
 const ICON_PAUSE = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1" fill="currentColor"/><rect x="7" y="1.5" width="3" height="9" rx="1" fill="currentColor"/></svg>';
@@ -189,10 +189,12 @@ const ICON_SEARCH = svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>
 const ICON_CHECK = svg('<path d="M6 12.5l4 4 8-9"/>', 18, 3);
 // Today's tab: a page showing today's date, like the iPhone Calendar app icon (so it doesn't look like the calendar button)
 const iconToday = () => svg(`<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M3.5 8.5h17"/><text x="12" y="17.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="currentColor" stroke="none" style="font-family:var(--rounded)">${new Date().getDate()}</text>`, 26, 1.7);
-const ICON_WORKOUTS = svg('<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>', 26, 1.7);
-const ICON_FRIENDS = svg('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.5 14.6c2.4.2 4 1.7 4.5 4.4"/>', 26, 1.7);
-const ICON_SETTINGS = svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.6 2.3 2.8-.4.9 2.7 2.5 1.3-.6 2.7 1.6 2.3-2.1 1.9.1 2.8-2.7.6-1.2 2.5-2.6-1-2.6 1-1.2-2.5-2.7-.6.1-2.8-2.1-1.9 1.6-2.3-.6-2.7 2.5-1.3.9-2.7 2.8.4z"/>', 26, 1.6);
-const ICON_EXERCISES = svg('<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', 26, 1.9);
+// Tab bar: filled like β's SF Symbols (person.2.fill, dumbbell.fill, list.bullet, gearshape.fill; Today keeps its date page)
+const tabIcon = p => `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${p}</svg>`;
+const ICON_FRIENDS = tabIcon('<circle cx="16.7" cy="8.3" r="3"/><path d="M15.1 13.3a6.6 6.6 0 0 1 1.6-.2c3.1 0 5.5 2.1 5.5 5.1 0 .6-.4 1-1 1h-4.3c.1-.3.1-.6.1-1 0-1.9-.7-3.6-1.9-4.9z"/><circle cx="9" cy="7.8" r="3.7"/><path d="M2 18.6c0-3.7 3.1-6.3 7-6.3s7 2.6 7 6.3c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2z"/>');
+const ICON_WORKOUTS = tabIcon('<rect x="1.6" y="8.6" width="2.9" height="6.8" rx="1.45"/><rect x="5.5" y="5.6" width="3.4" height="12.8" rx="1.7"/><rect x="8.4" y="10.7" width="7.2" height="2.6" rx=".6"/><rect x="15.1" y="5.6" width="3.4" height="12.8" rx="1.7"/><rect x="19.5" y="8.6" width="2.9" height="6.8" rx="1.45"/>');
+const ICON_EXERCISES = tabIcon('<circle cx="4.4" cy="6" r="1.7"/><circle cx="4.4" cy="12" r="1.7"/><circle cx="4.4" cy="18" r="1.7"/><path d="M9 6h12M9 12h12M9 18h12" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>');
+const ICON_SETTINGS = tabIcon('<path fill-rule="evenodd" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M9.61 4.26L10.21 1.55L13.79 1.55L14.39 4.26L15.78 4.84L18.12 3.34L20.66 5.88L19.16 8.22L19.74 9.61L22.45 10.21L22.45 13.79L19.74 14.39L19.16 15.78L20.66 18.12L18.12 20.66L15.78 19.16L14.39 19.74L13.79 22.45L10.21 22.45L9.61 19.74L8.22 19.16L5.88 20.66L3.34 18.12L4.84 15.78L4.26 14.39L1.55 13.79L1.55 10.21L4.26 9.61L4.84 8.22L3.34 5.88L5.88 3.34L8.22 4.84ZM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 1 0 0-6.8Z"/>');
 const ICON_X = svg('<path d="M6 6l12 12M18 6L6 18"/>', 18, 2.4);
 const ICON_OK = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 20, 2.6);
 const ICON_GIFT = svg('<path d="M4 12l16-8-6 16-2-7-8-1z"/>', 18, 2);
@@ -245,6 +247,7 @@ function render() {
   app.ontouchstart = app.ontouchend = null;
   VIEWS[state.views[state.tab]]();
   if (saveError) app.insertAdjacentHTML('afterbegin', `<div id="status">${saveError}</div>`);
+  syncSheetMode();
   renderDock();
   renderSheet();
   animateSegs();
@@ -267,7 +270,7 @@ const bgLater = ms => { clearTimeout(bgTimer); bgTimer = setTimeout(flushBg, ms)
 function bgRender() { bgPending = true; bgLater(0); }
 function flushBg() {
   if (!bgPending) return;
-  if (touching || np || performance.now() - lastScroll < 150 || document.querySelector('.ghost, .sheet-ghost')) return bgLater(200);
+  if (touching || np || performance.now() - lastScroll < 150 || behindBusy || document.querySelector('body > .ghost, .sheet-ghost')) return bgLater(200);
   bgPending = false;
   render();
 }
@@ -301,15 +304,41 @@ function ghost(onTop) {
   if (r.top < 0) g.scrollTop = -r.top;
   return g;
 }
+/* Sheet screens (v0.34, like Training β): every screen above a tab's first one is a page sheet that covers the tab bar.
+   The screen it came from waits behind it, a little smaller and dimmed: a snapshot of it is kept in #behind (the tab's
+   first screen, plus the sheet underneath when one sheet opens on another). At rest #behind only shows the strip above the
+   sheet and around its rounded corners (CSS: #behind.strip); while a sheet slides it shows in full (#behind.full). */
+const behind = $('behind');
+let behindBusy = false, goTok = 0;   // busy: a screen is sliding or being pulled (the strip waits, background redraws wait)
+const isSheetView = v => DEPTH[v] >= 1;
+const RECEDED = ['scale(.96)', .8], STACKED = ['translateY(-8px) scale(.95)', .72];   // same as @keyframes under / underSheet
+// The screen underneath at k (0 = waiting behind, 1 = back in place), for pull-to-close
+const underAt = (k, toSheet) => toSheet ? [`translateY(${(-8 * (1 - k)).toFixed(2)}px) scale(${(.95 + .05 * k).toFixed(4)})`, .72 + .28 * k]
+                                        : [`scale(${(.96 + .04 * k).toFixed(4)})`, .8 + .2 * k];
+function settle(el, [t, o]) {
+  el.style.transition = 'transform var(--dur-screen) var(--ease-screen), opacity var(--dur-screen) var(--ease-screen)';
+  void el.offsetWidth;
+  el.style.transform = t; el.style.opacity = o;
+}
+const fadeTo = (el, o) => { el.style.transition = 'transform var(--dur-screen) var(--ease-screen), opacity var(--dur-soft) ease'; el.style.opacity = o; };
+function syncSheetMode() {
+  const on = isSheetView(state.views[state.tab]);
+  document.documentElement.classList.toggle('sheet-mode', on);
+  if (behindBusy) return;
+  if (on) behind.className = 'strip';
+  else { behind.className = ''; behind.textContent = ''; }
+}
 function go(view, extra = {}) {
   const from = state.views[state.tab];
   const dir = extra.anim || (DEPTH[view] > DEPTH[from] ? 'up' : DEPTH[view] < DEPTH[from] ? 'down' : null);
   delete extra.anim;
   const g = dir && !reduceMotion() ? ghost(dir === 'down') : null;
+  if (g && isSheetView(from)) g.classList.add('sheetish');
   if (dir === 'up') scrollMemo[state.tab + ':' + from] = window.scrollY;
   Object.assign(state, extra);
   state.views[state.tab] = view;
   state.pending = null;
+  if (g) behindBusy = true;
   render();
   // Going back returns you to where you were in the list; going deeper starts at the top
   const backTo = dir === 'down' ? scrollMemo[state.tab + ':' + view] || 0 : 0;
@@ -317,12 +346,36 @@ function go(view, extra = {}) {
   window.scrollTo(0, backTo);
   syncTopbar();
   if (!g) return;
-  document.querySelectorAll('.ghost').forEach(x => { if (x !== g) x.remove(); });
-  app.classList.remove('enter-up', 'under', 'tab-in');
+  document.querySelectorAll('body > .ghost').forEach(x => { if (x !== g) x.remove(); });
+  app.classList.remove('enter-up', 'under', 'under-sheet', 'tab-in');
+  app.style.transformOrigin = '';
   void app.offsetWidth;
-  app.classList.add(dir === 'up' ? 'enter-up' : 'under');
-  g.classList.add(dir === 'up' ? 'recede' : 'leave-down');
-  setTimeout(() => { g.remove(); app.classList.remove('enter-up', 'under'); }, SCREEN_MS);
+  const tok = ++goTok;
+  behind.className = 'full';
+  if (dir === 'up') {
+    // This screen waits behind the new sheet (a sheet on a sheet: the first screen hides, this one stacks above it)
+    if (isSheetView(from)) { behind.querySelectorAll('.b-sheet').forEach(x => x.remove()); behind.querySelectorAll('.b-root').forEach(x => fadeTo(x, 0)); g.classList.add('b-sheet'); }
+    else { behind.textContent = ''; g.classList.add('b-root'); }
+    behind.appendChild(g);
+    settle(g, isSheetView(from) ? STACKED : RECEDED);
+    app.classList.add('enter-up');
+  } else {
+    // The screen underneath comes forward from where it waited; its snapshot goes
+    const toSheet = isSheetView(view);
+    behind.querySelectorAll(toSheet ? '.b-sheet' : '.ghost').forEach(x => x.remove());
+    if (toSheet) behind.querySelectorAll('.b-root').forEach(x => fadeTo(x, RECEDED[1]));
+    app.style.transformOrigin = `50% ${window.scrollY}px`;
+    app.classList.add(toSheet ? 'under-sheet' : 'under');
+    g.classList.add('leave-down');
+  }
+  setTimeout(() => {
+    if (dir === 'down') g.remove();
+    if (tok !== goTok) return;   // another screen change took over
+    app.classList.remove('enter-up', 'under', 'under-sheet');
+    app.style.transformOrigin = '';
+    behindBusy = false;
+    syncSheetMode();
+  }, SCREEN_MS);
 }
 
 /* ================= Polish: the small things =================
@@ -574,7 +627,7 @@ function wheelHTML(id, options) {
   return `<div class="wheel${options.length === 1 ? ' single' : ''}" id="${id}"><div class="wheel-band"></div><div class="wheel-scroll"><div class="wheel-pad"></div>${options.map((o, i) =>
     `<div class="wheel-opt" data-i="${i}">${esc(o.label)}</div>`).join('')}<div class="wheel-pad"></div></div></div>`;
 }
-function initWheel(id, index) {
+function initWheel(id, index, onChange) {
   const sc = $(id).querySelector('.wheel-scroll');
   const opts = [...sc.querySelectorAll('.wheel-opt')];
   // Like a real drum: rows curve away from the middle (squashed, smaller, fainter)
@@ -583,7 +636,7 @@ function initWheel(id, index) {
     raf = 0;
     if (!sc.isConnected) return;
     const i = Math.max(0, Math.min(opts.length - 1, Math.round(sc.scrollTop / ITEM))), mid = sc.scrollTop + sc.clientHeight / 2;
-    if (i !== lastI) { opts.forEach((o, j) => o.classList.toggle('on', i === j)); if (lastI >= 0) haptic(); lastI = i; }
+    if (i !== lastI) { opts.forEach((o, j) => o.classList.toggle('on', i === j)); if (lastI >= 0) { haptic(); if (onChange) onChange(i); } lastI = i; }
     if (opts.length < 2) return;
     for (const o of opts) {
       const d = (o.offsetTop + ITEM / 2 - mid) / ITEM;
@@ -997,11 +1050,10 @@ function renderDay() {
 
   app.innerHTML = `
     <header class="weekhead">
-      <span class="title">${weekLabel(state.weekStart, showToday && monthName(state.weekStart).length > 5)}</span>
+      <button class="title cal-open" id="calBtn" aria-label="${esc(weekLabel(state.weekStart).replace(/<[^>]+>/g, ''))}, calendar"><span class="t">${weekLabel(state.weekStart, showToday && monthName(state.weekStart).length > 5)}</span><span class="cal-chev">${ICON_CHEV_DOWN}</span></button>
       <span class="spacer"></span>
       ${showToday ? '<button class="capsule glass" id="today">Today</button>' : ''}
       <span class="pair glass"><button id="prevW" aria-label="Previous week">${ICON_PREV}</button><button id="nextW" aria-label="Next week">${ICON_NEXT}</button></span>
-      <button class="circle glass" id="calBtn" aria-label="Calendar">${ICON_CAL}</button>
     </header>
     <div class="week-wrap" id="weekWrap"><div class="week-track ${state.weekSlide ? 'from-' + state.weekSlide : ''}" id="weekTrack">${weekHTML(state.weekStart)}</div></div>
     <div class="swipe-area day-swipe" id="daySwipe"><div class="pager" id="dayPager"><div class="slide-wrap ${state.daySlide ? 'from-' + state.daySlide : ''}">${dayBodyHTML(k)}</div></div></div>`;
@@ -1013,7 +1065,12 @@ function renderDay() {
   $('nextW').onclick = () => shift(1, true);
   const pickDay = k2 => { if (k2 === state.selected) return; state.daySlide = k2 > state.selected ? 'right' : 'left'; state.selected = k2; state.pending = null; render(); };
   if ($('today')) $('today').onclick = () => { state.weekStart = startOfWeek(new Date()); if (tk !== state.selected) pickDay(tk); else render(); };
-  $('calBtn').onclick = () => { const d = parse(state.selected); go('calendar', { calMonth: new Date(d.getFullYear(), d.getMonth(), 1) }); };
+  // The calendar opens on the selected day's month, or the shown week's when you've paged to another week (as β)
+  $('calBtn').onclick = () => {
+    haptic();
+    const sel = parse(state.selected), inWeek = sel >= state.weekStart && sel < addDays(state.weekStart, 7), d = inWeek ? sel : state.weekStart;
+    go('calendar', { calMonth: new Date(d.getFullYear(), d.getMonth(), 1), calScroll: true });
+  };
   $('addEx').onclick = () => go('picker', { pickerQuery: '', pickerMode: data.workouts.length ? 'workouts' : 'exercises' });
   app.querySelectorAll('.day').forEach(b => b.onclick = () => pickDay(b.dataset.k));
   app.querySelectorAll('#dayPager [data-ex]').forEach(b => b.onclick = () => go('log', { logExId: b.dataset.ex, logG: b.dataset.g }));
@@ -1849,6 +1906,11 @@ function sheetDuration(el) {
   const nothing = !logged.length && !(st.logRest && okUnticked.length);
   const gr = groups(k).find(x => x.id === g);
   const title = editing ? 'Duration' : `Finish ${gr && gr.id !== OTHER ? gr.name : 'workout'}`;
+  // One short card (β's FinishSheet): the counts, the switch, then "Started 20:36 · [1 h 05 min]" like an iOS Settings row;
+  // tapping the value shows the hour/minute wheels in the same card (open at first when changing a finished workout)
+  if (st.h === undefined) { st.h = Math.min(9, Math.floor(mins / 60)); st.m = mins % 60; }
+  if (st.wheels === undefined) st.wheels = editing;
+  const durText = () => st.h > 0 ? `${st.h} h ${pad(st.m)} min` : `${st.m} min`;
   el.innerHTML = sheetOpen(title,
     `${closeBtn('sCancel')}<b>${esc(title)}</b>${okBtn('sSave', editing ? 'Save duration' : 'Finish workout')}`,
     `${!editing ? `
@@ -1856,23 +1918,29 @@ function sheetDuration(el) {
       ${okUnticked.length ? `
         <div class="group"><label class="set-row"><span class="lbl">Log the ${plural(okUnticked.length, 'unticked set')} as shown</span><input type="checkbox" switch class="switch" id="logRest" ${st.logRest ? 'checked' : ''}></label></div>
         <div class="footnote">Uses the weight and reps shown in each row.${unticked.length > okUnticked.length ? ` ${plural(unticked.length - okUnticked.length, 'set')} without numbers will be skipped.` : ''}</div>` : ''}
-      ${nothing ? `<div class="footnote" style="color:var(--red)">No sets are logged, so this workout will show as empty. ${okUnticked.length ? 'Tick the sets you did, or log them above.' : 'Tick the sets you did first.'}</div>` : ''}
-      <div class="section">Duration</div>` : ''}
-     <div class="finish-sub" style="margin:0 6px 4px">${ranLong
-       ? `${s ? `Started ${hm(s.start)} · ` : ''}ends at your last set, ${hm(lastTs)}`
-       : `${s ? `Started ${hm(s.start)}` : "The timer wasn't running"} · adjust if needed`}</div>
-     <div class="group"><div class="wheels dur">
-       ${wheelHTML('wH', HOUR_OPTS)}<span class="unit">h</span>${wheelHTML('wM', MIN_OPTS)}<span class="unit">min</span>
-     </div></div>
+      ${nothing ? `<div class="footnote" style="color:var(--red)">No sets are logged, so this workout will show as empty. ${okUnticked.length ? 'Tick the sets you did, or log them above.' : 'Tick the sets you did first.'}</div>` : ''}` : ''}
+     <div class="group dur-card ${st.wheels ? 'open' : ''}" style="${editing ? '' : 'margin-top:18px'}">
+       <button class="dur-row" id="durRow" aria-expanded="${st.wheels}" aria-label="Duration, ${st.h} hours ${st.m} minutes"><span>${s ? `Started ${hm(s.start)}` : 'Duration'}</span><span class="dur-val" id="durVal">${durText()}</span></button>
+       <div class="dur-wheels"><div><div class="wheels dur">${wheelHTML('wH', HOUR_OPTS)}<span class="unit">h</span>${wheelHTML('wM', MIN_OPTS)}<span class="unit">min</span></div></div></div>
+     </div>
+     ${ranLong ? `<div class="footnote">Ends at your last set, ${hm(lastTs)}.</div>` : !s ? `<div class="footnote">The timer wasn't running.</div>` : ''}
      ${editing && k === todayKey() ? `<button class="btn-tinted" id="sResume">${svg('<path d="M7 5l11 7-11 7z"/>', 16, 2.2)} Resume workout</button>
        <div class="footnote" style="text-align:center">Pressed Finish too early, or training again later today? The timer carries on from where it was.</div>` : ''}`);
-  initWheel('wH', Math.min(9, Math.floor(mins / 60)));
-  initWheel('wM', mins % 60);
-  if ($('logRest')) $('logRest').onchange = e => { st.logRest = e.target.checked; st.h = wheelIndex('wH'); st.m = wheelIndex('wM'); renderSheet(); initWheel('wH', st.h); initWheel('wM', st.m); };
+  const showVal = () => { const v = $('durVal'); if (v) { v.textContent = durText(); $('durRow').setAttribute('aria-label', `Duration, ${st.h} hours ${st.m} minutes`); } };
+  initWheel('wH', st.h, i => { st.h = HOUR_OPTS[i].v; showVal(); });
+  initWheel('wM', st.m, i => { st.m = MIN_OPTS[i].v; showVal(); });
+  $('durRow').onclick = () => {
+    haptic();
+    st.wheels = !st.wheels;
+    const card = el.querySelector('.dur-card');
+    card.classList.toggle('open', st.wheels);
+    $('durRow').setAttribute('aria-expanded', String(st.wheels));
+  };
+  if ($('logRest')) $('logRest').onchange = e => { st.logRest = e.target.checked; renderSheet(); };
   $('sCancel').onclick = () => closeSheet();
   if ($('sResume')) $('sResume').onclick = () => { resume(k, g); haptic(); save(); closeSheet(); render(); };
   $('sSave').onclick = () => {
-    const total = (HOUR_OPTS[wheelIndex('wH')].v * 60 + MIN_OPTS[wheelIndex('wM')].v) * 60000;
+    const total = (st.h * 60 + st.m) * 60000;
     const base = sessions(k);
     ensureDay(k);
     if (!editing && st.logRest) {
@@ -1949,32 +2017,45 @@ function addExerciseToDay(exId) { addExercise(exId, state.selected); save(); go(
 function addWorkoutToDay(wId) { addWorkout(wId, state.selected); save(); go('day'); }
 
 /* ================= TODAY: calendar ================= */
+/* The calendar behind the month name on Today (β's CalendarSheet): months to scroll through, from the first month you
+   trained (at least a year back) to a year ahead. A dot = trained, a ring = planned, the day you're looking at in blue,
+   today in red; tap a day to go to it. Opens on calMonth. */
 function renderCalendar() {
-  const m = state.calMonth;
-  const logged = loggedDays();
-  const tk = todayKey();
-  const start = startOfWeek(m);
-  const cells = [];
-  for (let i = 0; i < 42; i++) {
-    const d = addDays(start, i);
-    if (i >= 35 && d.getMonth() !== m.getMonth()) break;
-    const k = dk(d);
-    const cls = [d.getMonth() !== m.getMonth() && 'out', k === tk && 'today', k === state.selected && 'sel'].filter(Boolean).join(' ');
-    cells.push(`<button class="${cls}" data-k="${k}"><span class="num">${d.getDate()}</span><span class="dot ${dotCls(k, logged)}"></span></button>`);
-  }
+  const tk = todayKey(), logged = loggedDays(), now = new Date();
+  const mk = (y, m) => new Date(y, m, 1), start = state.calMonth;
+  let firstK = null;
+  for (const k of logged.keys()) if (!firstK || k < firstK) firstK = k;
+  const fm = firstK ? parse(firstK) : now;
+  let m = new Date(Math.min(mk(fm.getFullYear(), fm.getMonth()), mk(now.getFullYear(), now.getMonth() - 12), start));
+  const last = new Date(Math.max(mk(now.getFullYear(), now.getMonth() + 12), start));
+  const months = [];
+  while (m <= last) { months.push(m); m = mk(m.getFullYear(), m.getMonth() + 1); }
+  const cell = k => {
+    const trained = logged.has(k), planned = !trained && dayOf(k).items.length > 0, sel = k === state.selected;
+    return `<button class="${[k === tk && 'today', k < tk && 'past', sel && 'sel'].filter(Boolean).join(' ')}" data-k="${k}"
+      aria-label="${fmtLong(k)}${k === tk ? ', today' : ''}${trained ? ', trained' : planned ? ', has a workout' : ''}"${sel ? ' aria-current="date"' : ''}><span class="num">${parse(k).getDate()}</span><span class="dot ${trained ? 'on' : planned ? 'plan' : ''}"></span></button>`;
+  };
   app.innerHTML = `
-    <header class="nav">${backBtn('day view')}<span class="spacer"></span>
-      <span class="pair glass"><button id="prevM" aria-label="Previous month">${ICON_PREV}</button><button id="nextM" aria-label="Next month">${ICON_NEXT}</button></span></header>
-    <div class="large-title">${monthName(m)} <span style="color:var(--label2);font-weight:600">${m.getFullYear()}</span></div>
-    <div class="cal-card">
-      <div class="cal-head">${wd().map(w => `<div>${w}</div>`).join('')}</div>
-      <div class="cal ${state.calSlide ? 'from-' + state.calSlide : ''}">${cells.join('')}</div>
-    </div>`;
-  state.calSlide = null;
+    <header class="nav sheet-nav">${closeBtn('back', 'Close calendar')}<b>Calendar</b><button class="capsule glass" id="calToday">Today</button></header>
+    <div class="cal-months">${months.map(x => {
+      // Months off screen skip layout (CSS content-visibility) but keep their exact height, so it opens in the right place
+      const rows = Math.ceil(((x.getDay() - data.settings.weekStart + 7) % 7 + new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()) / 7);
+      return monthGridHTML(x, cell).replace('cal mg-days', 'cal cal-days').replace('<div class="mgrid"', `<div class="mgrid" style="contain-intrinsic-size:auto ${84 + 50 * rows}px"`);
+    }).join('')}</div>`;
+  const monthTop = d => {
+    const el = app.querySelector(`.mgrid[data-m="${dk(mk(d.getFullYear(), d.getMonth()))}"]`), head = app.querySelector('header.nav');
+    // (offsets, not the on-screen position: the sheet is still sliding up when it opens)
+    return el ? app.offsetTop + el.offsetTop - parseFloat(getComputedStyle(app).marginTop) - head.offsetHeight - 4 : 0;
+  };
+  // Opens on its month (go() puts a new screen at the top first: this runs after that, before anything is drawn)
+  if (state.calScroll) { state.calScroll = false; requestAnimationFrame(() => { if (state.views[state.tab] === 'calendar') { window.scrollTo(0, monthTop(start)); syncTopbar(); } }); }
   $('back').onclick = () => go('day');
-  $('prevM').onclick = () => { haptic(); state.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); state.calSlide = 'left'; render(); };
-  $('nextM').onclick = () => { haptic(); state.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1); state.calSlide = 'right'; render(); };
-  app.querySelectorAll('.cal [data-k]').forEach(b => b.onclick = () => go('day', { selected: b.dataset.k, weekStart: startOfWeek(parse(b.dataset.k)) }));
+  $('calToday').onclick = () => { haptic(); window.scrollTo({ top: monthTop(now), behavior: reduceMotion() ? 'auto' : 'smooth' }); };
+  app.querySelectorAll('.cal-days [data-k]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    haptic();
+    go('day', { selected: k, weekStart: startOfWeek(parse(k)), daySlide: k === state.selected ? null : k > state.selected ? 'right' : 'left' });
+  });
 }
 
 /* ================= Progress + history (shared) ================= */
@@ -2420,7 +2501,7 @@ function renderPlanView() {
   $('editP').onclick = () => go('pEdit', { pdraft: { id: p.id, name: p.name, weeks: p.weeks, days: p.days.map(d => ({ ...d })) } });
   if ($('startP')) $('startP').onclick = () => openSheet({ type: 'planStart', planId: p.id });
   $('sendP').onclick = () => openSheet({ type: 'sendTo', kind: 'plan', id: p.id });
-  app.querySelectorAll('[data-goday]').forEach(b => b.onclick = () => { const k = b.dataset.goday; state.tab = 'today'; state.views.today = 'day'; state.selected = k; state.weekStart = startOfWeek(parse(k)); render(); window.scrollTo(0, 0); });
+  app.querySelectorAll('[data-goday]').forEach(b => b.onclick = () => { const k = b.dataset.goday; state.views.workouts = 'wList'; state.tab = 'today'; state.views.today = 'day'; state.selected = k; state.weekStart = startOfWeek(parse(k)); render(); window.scrollTo(0, 0); });
   if ($('endP')) $('endP').onclick = () => {
     if (state.pending !== 'endP') { haptic('warn'); state.pending = 'endP'; return render(); }
     // Keep days already filled in; future planned days disappear
@@ -2899,7 +2980,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.33';
+const APP_VERSION = '0.34';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -4003,7 +4084,8 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
     const base = { x: touch.clientX, y: touch.clientY, axis: null, dy: 0, ly: touch.clientY, lt: performance.now(), v: 0 };
     const sheetEl = t.closest('.sheet');
     if (sheetEl) { if (sheetEl.scrollTop <= 0) p = { ...base, kind: 'sheet', el: sheetEl }; return; }
-    if (state.sheet || !backOf(state.views[state.tab]) || window.scrollY > 0) return;
+    // A sheet screen closes from its top (or, like iOS, by dragging its top bar wherever you've scrolled to)
+    if (state.sheet || !backOf(state.views[state.tab]) || (window.scrollY > 0 && !t.closest('header.nav'))) return;
     p = { ...base, kind: 'screen' };
     // The screen under your finger is swapped out as the pull starts. Touch events keep going to the element the finger
     // first touched, and once it's gone from the page they no longer reach the document, so the rest of the pull (and
@@ -4036,7 +4118,7 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
     if (past !== !!p.past) { p.past = past; haptic(past ? 'impact' : 'select'); }
     p.layer.style.transform = `translateY(${p.dy}px)`;
     const k = Math.min(1, p.dy / window.innerHeight);
-    if (p.kind === 'screen') { app.style.transform = `scale(${.94 + .06 * k})`; app.style.opacity = .5 + .5 * k; }
+    if (p.kind === 'screen') { const [tf, o] = underAt(k, p.toSheet); app.style.transform = tf; app.style.opacity = o; }
     else if (p.backdrop) p.backdrop.style.opacity = 1 - k * 1.5;
   }
   let attached = false;
@@ -4053,16 +4135,27 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
       p.layer.style.animation = 'none'; p.layer.style.transition = 'none';
       return;
     }
-    // Put the screen underneath in place now, and keep a snapshot of this one on top to drag
+    // Put the screen underneath in place now, and keep a snapshot of this one on top to drag. The snapshot that stood in
+    // for the screen underneath (#behind) hides meanwhile; it goes once the pull closes, and comes back if it doesn't.
     p.saved = { views: { ...state.views }, logExId: state.logExId, detailExId: state.detailExId };
     p.layer = ghost(true);
+    p.layer.classList.add('sheetish');
     p.layer.style.transition = 'none';
+    p.toSheet = isSheetView(backOf(state.views[state.tab]));
+    behindBusy = true;
+    document.documentElement.classList.add('dock-hold');   // the tab bar comes back only if it closes
     state.views[state.tab] = backOf(state.views[state.tab]);
     state.pending = null;
     render();
-    app.classList.remove('enter-up', 'under', 'tab-in');
+    p.hid = [...behind.querySelectorAll(p.toSheet ? '.b-sheet' : '.ghost')];
+    p.hid.forEach(x => { x.style.visibility = 'hidden'; });
+    p.shown = p.toSheet ? [...behind.querySelectorAll('.b-root')] : [];
+    p.shown.forEach(x => fadeTo(x, RECEDED[1]));
+    behind.className = 'full';
+    app.classList.remove('enter-up', 'under', 'under-sheet', 'tab-in');
     app.style.transition = 'none'; app.style.transformOrigin = '50% 0';
-    app.style.transform = 'scale(.94)'; app.style.opacity = '.5';
+    const [tf, o] = underAt(0, p.toSheet);
+    app.style.transform = tf; app.style.opacity = o;
   }
 
   function end(e) {
@@ -4082,19 +4175,25 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
       return;
     }
     app.style.transition = `transform ${ease}, opacity ${ease}`;
+    const done = () => { behindBusy = false; document.documentElement.classList.remove('dock-hold'); syncSheetMode(); };
     if (close) {
       q.layer.style.transform = 'translateY(100vh)';
       app.style.transform = ''; app.style.opacity = '';
-      setTimeout(() => { q.layer.remove(); app.style.transition = app.style.transformOrigin = ''; }, PULL_MS);
+      document.documentElement.classList.remove('dock-hold');
+      setTimeout(() => { q.layer.remove(); q.hid.forEach(x => x.remove()); app.style.transition = app.style.transformOrigin = ''; done(); }, PULL_MS);
     } else {
       q.layer.style.transform = 'translateY(0)';
-      app.style.transform = 'scale(.94)'; app.style.opacity = '.5';
+      const [tf, o] = underAt(0, q.toSheet);
+      app.style.transform = tf; app.style.opacity = o;
+      q.shown.forEach(x => fadeTo(x, 0));
       setTimeout(() => {
         Object.assign(state, { logExId: q.saved.logExId, detailExId: q.saved.detailExId });
         state.views = q.saved.views;
         app.style.transition = app.style.transform = app.style.opacity = app.style.transformOrigin = '';
         render();
         q.layer.remove();
+        q.hid.forEach(x => { x.style.visibility = ''; });
+        done();
       }, PULL_MS);
     }
   };

@@ -32,6 +32,7 @@ async def main():
         await pg.evaluate("state.draft=JSON.parse(JSON.stringify(woById('wpush'))); go('wEdit')"); await W()
         await pg.click('#sendW'); await W(); await pg.click('[data-pick=u1_u2]'); await pg.click('#sGo'); await W(700)
         # 3. friend page: sent list + unsend
+        await pg.evaluate("go(TAB_ROOT[state.tab])"); await W()   # sheet screens cover the tab bar (v0.34): close first
         await pg.click('[data-tab=friends]'); await W(); await pg.click('[data-friend=u1_u2]'); await W(900)
         print('friend page sent rows:', await pg.locator('[data-unsend]').count(), '(expect 2 waiting)')
         await pg.screenshot(path='shots/r2-friendpage.png', full_page=True)
@@ -60,6 +61,7 @@ async def main():
         print('gift status in db:', await pg.evaluate("__db.get('gifts/g1').status"))
         # 5. decline
         await pg.evaluate("__put('gifts/g2', {from:'u3',to:'u1',fromName:'Ben',toName:'Lukas',kind:'workout',name:'Legs',payload:{name:'Legs',items:[{ex:{name:'Squat'},sets:5}]},status:'pending',u:Date.now()})"); await W(400)
+        await pg.evaluate("go(TAB_ROOT[state.tab])"); await W()   # sheet screens cover the tab bar (v0.34): close first
         await pg.click('[data-tab=friends]'); await W()
         await pg.click('[data-gift=g2]'); await W(); await pg.click('#gDecline'); await W(500)
         print('declined status:', await pg.evaluate("__db.get('gifts/g2').status"), '| inbox now:', await pg.locator('[data-gift]').count(), '| badge:', await pg.locator('#dock .tab-badge').count())
