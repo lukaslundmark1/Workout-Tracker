@@ -263,6 +263,51 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Web app: the rest of the β list (v0.35, 2026-12-01, Lukas)
+Step 5 of `docs/WEB-HANDOFF.md`. Lukas chose (2026-12-01) **menus like β** for Settings.
+- **Opening the calendar looked buggy (Lukas, v0.34 in Safari).** Cause, seen in both WebKit and Chromium: the page was
+  scrolled down to the start month while the sheet was still sliding up, so every earlier month showed above the sliding sheet
+  (the web scrolls the whole page, not the sheet). v0.34 only checked where it ended. Now the calendar draws only the months
+  from its start month on (`state.calFrom`), so it slides up like any other sheet at scroll 0; once nothing is moving (no
+  finger, no gliding scroll, no slide) the earlier months are inserted above and the scroll position moves by exactly their
+  height, so nothing on screen shifts. Today inserts them at once. `content-visibility` on months is gone: its estimated
+  heights were ~20 px off per month in WebKit, and Safari has no scroll anchoring, so months would jump while scrolling up.
+  Cost: a full redraw of the calendar is 48 ms at 4× slowed CPU with two years (was 17); opening draws only ~13 months.
+- **Tap highlight on Today's rows (Lukas didn't like it):** it was the generic `.cell:active` grey box, which on these rows
+  covers only the middle (not ≡ or the trash) with square corners. β's row is a plain SwiftUI button, so now the row's content
+  dims to .5 while pressed (back over .3 s) and nothing else; a row picked up for dragging is back at full strength.
+- **Number pad:** pull it down to put it away (β: past 70 px, or a flick, i.e. where it would glide to in half a second of its
+  speed is past 200 px); it follows the finger down, barely moves up, keeps its contents while sliding away, and a short pull
+  springs back. A swipe that starts on the pad never moves the page any more (pull-to-close ignores `#numpad`, the pad cancels
+  its touch moves, `touch-action: none`). A key under a swiping finger doesn't press. An empty field on a tick flashes red for
+  0.55 s (in fast, out slow), as β, instead of staying red until you type.
+- **Exercises tab:** Add exercise sits right under the search field; rows say "Last logged today / yesterday / Sat 28 Nov".
+- **Chart ranges 3M / 6M / 1Y / All** under every chart that has the stat switch (exercise page, History, a friend's
+  exercise), remembered on the device (`localStorage['tt.range']`, β's key), default All. "Latest" is always the latest
+  session; the change and Best are for the range; an empty range says "No sessions in the last 3 months." The range start is
+  today minus the months, a day past the month's end becoming its last day, like Swift's Calendar (31 May − 3 months = 28 Feb).
+- **History → day:** your own History cards (from the exercise screen or the exercise page; not a friend's) have a › and open
+  that day's exercise screen on top ("Fri 27 Nov · Exercise 1 of 4"), swipe between that day's exercises, and closing it comes
+  back to History. The web keeps one screen per depth, so this is its own view, `dlog` (depth 3, `renderLog` under another
+  name): while open it borrows `state.selected / logExId / logG` and `leaveDlog()` puts them back when you leave it (`go()`,
+  pull-to-close, the new-day check). Left out on purpose there, because they lead to screens that belong to Today: the
+  History button, Finish and Add exercise.
+- **Summary → History:** an exercise (or PR) in the summary opens its History on top; closing comes back to the summary
+  (`state.histBack`). It used to open the exercise screen.
+- **Deletes ask with an iOS action sheet** (β's confirmationDialog, `confirmAction()`): delete workout ("Used in Upper Lower.
+  Those days will become rest days." when it is), delete plan, end plan, remove friend, delete exercise ("Delete Bench press
+  and 42 logged sets?"), erase all data, delete account. Replaces "tap again". The red trash on Today's rows keeps "Delete" on
+  the first tap (Lukas chose that in β). Importing a backup keeps its inline confirm row.
+- **Settings:** Units, Appearance and Week starts on are rows with the value and ↕; tapping one opens a small iOS-style menu
+  growing out of the value with a ✓ on the current choice (Monday/Sunday spelled out, like β).
+- **Rest pill** like β's: "REST 0:09 Barbell row" on one line, the name using the remaining width, ✕ that shrinks when
+  pressed, a little narrower, solid enough that list text doesn't show through. **Friends (signed out):** a plain blue
+  people icon instead of the green tile.
+- **Fixed on the way:** after pulling a screen closed, the "finger on the screen" count stayed at 1 (the touch ended on an
+  element already replaced, so the document never heard it), which held background redraws until the next touch.
+- Tests: `test-gestures.py` also checks the calendar's slide (start month first, earlier months after, view unchanged), the pad
+  swipe (short springs back, long closes, the page doesn't move) and History → day → pull back.
+
 ## Web app: sheets, the Finish card, the calendar from the month name (v0.34, 2026-12-01, Lukas)
 Step 4 of `docs/WEB-HANDOFF.md`. Lukas chose (2026-12-01) to hide the tab bar on the deeper screens **like β**.
 - **Sheet screens:** every screen above a tab's first one (`DEPTH >= 1`: exercise screen, History, summary, calendar, add

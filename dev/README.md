@@ -27,7 +27,7 @@ Set `window.__failCommit = true` to make batch writes fail like a rules rejectio
 - `test-schedule.py`: Upper/Lower plan scenarios for Move (v0.33), two workouts on a day, fold, Finish per workout and the
   pausable timer, driven through the screens; prints each result with the expected one in brackets.
 - `test-numpad.py`: the number pad (typing, ±, Next, ticking, editing a done set, hardware keys).
-- `test-gestures.py [port]`: simulated finger drags: pull down to close a screen and a sheet, swipe exercises and days, the calendar sheet (opens on its month, Today, drag its top bar to close), a sheet on a sheet (what waits behind).
+- `test-gestures.py [port]`: simulated finger drags: pull down to close a screen and a sheet, swipe exercises and days, the calendar sheet (opens on its month, Today, drag its top bar to close), a sheet on a sheet (what waits behind); since v0.35 also the calendar's slide (start month first, earlier months added after), a swipe on the number pad (moves only the pad) and History → day → pull back.
 - `test-motion.py [port]`: opening a screen still slides up after switching tabs; tapping inside an open sheet keeps it in place.
 - `test-swipe.py [port]`: fast swiping between days and exercises (catching a gliding page, quick flicks in a row, flicking back, no accidental taps).
 

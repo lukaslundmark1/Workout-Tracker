@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-12-01 by the session that built **v0.34** (step 4 below); v0.34 is live. Read `../CLAUDE.md` first (how Lukas works,
+Updated 2026-12-01 by the session that built **v0.35** (step 5 below); v0.35 is live. Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
 the code wins). **Don't change anything in `ios-native/`.**
@@ -29,8 +29,9 @@ His rules for this work:
   sheets, the Finish card, the calendar from the month name (v0.34)"). Lukas chose to hide the tab bar on sheet screens like β.
   He reported two things he doesn't like, fine to fix in step 5 (they're its first two items): opening the calendar looks
   very buggy, and the highlight when you tap an exercise.
-- **Next: step 5 (v0.35).**
-- Known bug, fixed in step 5 by design: a downward swipe on the number pad also drags the exercise page down (see step 5).
+- **Step 5 = v0.35 is committed and live** (Lukas tried it and said push on 2026-12-01; DECISIONS → "Web app: the rest of
+  the β list (v0.35)"). Lukas chose menus like β for Settings.
+- After v0.35 the list below is done. What's left is only what the web can't do (next section) and the small things at the end.
 - After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
 
 ## What's left, in the order Lukas agreed (one release each)
@@ -101,7 +102,10 @@ tab's first screen behind it, not the sheet under it.
 - **Week strip:** the selected day (not today) is a white capsule with black text in dark mode (check light mode in β).
 - **Tab bar icons:** filled like β's (person.2.fill, a dumbbell, list.bullet, gear.fill; Today keeps the date page).
 
-### Step 5 · v0.35: the rest
+### ✅ Step 5 · v0.35: the rest (done, live 2026-12-01)
+Everything below is in v0.35. Left out on purpose: in the exercise screen opened from History, the History button,
+Finish and Add exercise (they lead to Today's screens; the web keeps one screen per depth). Importing a backup keeps its
+inline confirm.
 **Fix first (Lukas, 2026-12-01, on v0.34 in Safari on his iPhone):**
 - **Opening the calendar "looks very buggy".** It looked fine in Chromium, so see it in WebKit/Safari first (Playwright's
   `webkit`, or ask Lukas for a screen recording). Likely causes, in `renderCalendar()` (app.js) and `go()`: the jump to the
@@ -130,7 +134,7 @@ tab's first screen behind it, not the sheet under it.
 - Deletes (workout, plan, end plan, remove friend, delete account) ask with an iOS-style action sheet instead of "tap again".
   The red trash on Today rows keeps "Delete" on the first tap (Lukas chose that in β).
 - Rest pill style ("REST 0:09 Barbell row" with ✕). Friends empty state: plain blue people icon.
-- ⚠️ Settings: β uses drop-down menus for Units / Appearance / Week starts on; the web uses segmented switches. Closest web
+- Settings (Lukas chose menus like β, 2026-12-01): β uses drop-down menus for Units / Appearance / Week starts on; the web uses segmented switches. Closest web
   version: a small menu drawn like iOS's. Ask whether he wants it or prefers the switches.
 
 ### The web can't do these exactly (closest options, told to Lukas 2026-11-30)
@@ -140,7 +144,7 @@ tab's first screen behind it, not the sheet under it.
   on swipes or drags. Nothing more to do.
 - **120 Hz:** a home-screen web app on iPhone runs at 60 Hz.
 - **Liquid Glass and Apple's sheets:** closest is the web's blur tuned to β's look, and its own sheets (step 4).
-- **Native menus:** see Settings in step 5.
+- **Native menus:** Settings draws its own small iOS-style menu (v0.35); not Apple's real one.
 
 ## Small things noticed on the way (not done)
 - β's plan screen footnote (`ios-native/Training/UI/Workouts/PlanViews.swift`) still tells you to tap "Move back a day";

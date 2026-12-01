@@ -68,6 +68,31 @@ async def main():
         print('short pull stays ->', await pg.evaluate("state.views.today"), '| behind:', await pg.evaluate(LAYERS), '| hidden:', await pg.evaluate("[...behind.children].filter(x => x.style.visibility).length"))
         await drag(cdp, 200, 300, 200, 650); await W(900)
         print('pull history ->', await pg.evaluate("state.views.today"), '| behind:', await pg.evaluate(LAYERS), '| tab bar hidden:', await pg.evaluate("getComputedStyle($('dock')).opacity") == '0')
+        # 9. (v0.35) the calendar slides up with its month at the top (no earlier months above the sliding sheet); the earlier
+        #    months are added above once it has settled, and what's on screen stays put
+        await pg.evaluate("go('day')"); await W(900)
+        await pg.click('#calBtn', timeout=5000); await W(120)
+        mid = await pg.evaluate("[document.querySelector('.mgrid').dataset.m, scrollY]")
+        await W(1100)
+        print('calendar while sliding: first month', mid[0], 'scrollY', mid[1], '| settled: first', await pg.evaluate("document.querySelector('.mgrid').dataset.m"),
+              '| on screen', await pg.evaluate(month), '| scrollY>0', await pg.evaluate("scrollY > 0"))
+        await pg.evaluate("go('day')"); await W(900)
+        # 10. (v0.35) a swipe down on the number pad moves only the pad: past 70 px it closes; a short one springs back; the page stays
+        await pg.evaluate("go('log',{logExId:'bp'})"); await W(800)
+        await pg.evaluate("document.querySelector('#pager .setrow[data-i=\"2\"] .w').dispatchEvent(new PointerEvent('pointerdown', {bubbles:true}))"); await W(600)
+        y0 = await pg.evaluate("[scrollY, state.views.today]")
+        box = await pg.evaluate("(r => [r.left + r.width/2, r.top + 20])(document.getElementById('numpad').getBoundingClientRect())")
+        await drag(cdp, box[0], box[1], box[0], box[1] + 30, steps=10, hold=0.3); await W(700)
+        print('pad short swipe: open', await pg.evaluate("!!np"), '| back in place', await pg.evaluate("getComputedStyle(document.getElementById('numpad')).transform") in ('none', 'matrix(1, 0, 0, 1, 0, 0)'))
+        await drag(cdp, box[0], box[1], box[0], box[1] + 140); await W(700)
+        y1 = await pg.evaluate("[scrollY, state.views.today]")
+        print('pad swipe down: closed', await pg.evaluate("!np"), '| page moved:', y0 != y1, y0, y1, '| leftover snapshot:', await pg.evaluate("!!document.querySelector('body > .ghost')"))
+        # 11. (v0.35) History → that day's exercise screen on top; pulling it down comes back to History as it was
+        await pg.evaluate("go('history',{logExId:'bp', histBack:'log'})"); await W(800)
+        await pg.evaluate("document.querySelectorAll('#hlist [data-hk]')[1].click()"); await W(900)
+        print('history card ->', await pg.evaluate("[state.views.today, state.selected !== todayKey(), state.logExId, document.querySelector('#app .eyebrow').textContent]"), '| behind:', await pg.evaluate(LAYERS))
+        await drag(cdp, 200, 300, 200, 650); await W(900)
+        print('pull day screen ->', await pg.evaluate("[state.views.today, state.selected === todayKey(), state.logExId, state.dlog]"), '| behind:', await pg.evaluate(LAYERS))
         print('errors', errs)
         await b.close()
 asyncio.run(main())

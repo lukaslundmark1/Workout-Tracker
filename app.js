@@ -239,7 +239,7 @@ const TAB_ROOT = { today: 'day', workouts: 'wList', exercises: 'eList', friends:
 function render() {
   bgPending = false;
   if (typeof purgeStalePlanDays === 'function') purgeStalePlanDays();
-  const VIEWS = { day: renderDay, log: renderLog, summary: renderSummary, history: renderHistory, picker: renderPicker, calendar: renderCalendar,
+  const VIEWS = { day: renderDay, log: renderLog, dlog: renderLog, summary: renderSummary, history: renderHistory, picker: renderPicker, calendar: renderCalendar,
                   wList: renderWorkoutList, wEdit: renderWorkoutEdit, pView: renderPlanView, pEdit: renderPlanEdit, eList: renderExerciseList, eDetail: renderExerciseDetail,
                   friends: renderFriends, friend: renderFriend, me: renderMe, pWorkouts: renderProfWorkouts, pWorkout: renderProfWorkout,
                   fEx: renderFriendExercise, lib: renderLibrary, settings: renderSettings };
@@ -274,7 +274,7 @@ function flushBg() {
   bgPending = false;
   render();
 }
-const DEPTH = { day: 0, wList: 0, eList: 0, friends: 0, settings: 0, summary: 1, log: 1, picker: 1, calendar: 1, eDetail: 1, wEdit: 1, pView: 1, pEdit: 2, history: 2, friend: 1, me: 1, pWorkouts: 2, pWorkout: 3, fEx: 4, lib: 2 };
+const DEPTH = { day: 0, wList: 0, eList: 0, friends: 0, settings: 0, summary: 1, log: 1, dlog: 3, picker: 1, calendar: 1, eDetail: 1, wEdit: 1, pView: 1, pEdit: 2, history: 2, friend: 1, me: 1, pWorkouts: 2, pWorkout: 3, fEx: 4, lib: 2 };
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 // How long the springy movements take (they match the --dur-* values in index.html; the springs themselves are defined there)
 const SCREEN_MS = 700, SHEET_OUT_MS = 520, SWIPE_MS = 430, PULL_MS = 560;
@@ -328,10 +328,21 @@ function syncSheetMode() {
   if (on) behind.className = 'strip';
   else { behind.className = ''; behind.textContent = ''; }
 }
+/* A day's exercise screen opened from History (β: a History card opens that day's exercise screen on top). It is the
+   exercise screen (renderLog) under its own name, dlog, and borrows the day and exercise it shows (state.selected, logExId,
+   logG) while it's open; leaving it puts back what was there, so History and Today underneath are as they were. */
+function openDayLog(k, exId) {
+  haptic('select');
+  const stash = { selected: state.selected, logExId: state.logExId, logG: state.logG };
+  go('dlog', { dlog: { back: state.views[state.tab], stash }, selected: k, logExId: exId, logG: null });
+}
+function leaveDlog(from, to) { if (from === 'dlog' && to !== 'dlog' && state.dlog) { Object.assign(state, state.dlog.stash); state.dlog = null; } }
+const isLogView = () => state.views[state.tab] === 'log' || state.views[state.tab] === 'dlog';
 function go(view, extra = {}) {
   const from = state.views[state.tab];
   const dir = extra.anim || (DEPTH[view] > DEPTH[from] ? 'up' : DEPTH[view] < DEPTH[from] ? 'down' : null);
   delete extra.anim;
+  leaveDlog(from, view);
   const g = dir && !reduceMotion() ? ghost(dir === 'down') : null;
   if (g && isSheetView(from)) g.classList.add('sheetish');
   if (dir === 'up') scrollMemo[state.tab + ':' + from] = window.scrollY;
@@ -1149,7 +1160,7 @@ function logBodyHTML(m) {
   const k = m.k, prs = setPRs(ex.id, k, m.today), gs = groups(k);
   // Opening an exercise (not swiping between them, not a redraw): Last time and the set rows land one by one, like β
   const from = lastViewKey.split(':')[1];
-  const land = o => (from === 'log' || from === 'history' || reduceMotion() ? '' : ` land" style="--o:${o}`);
+  const land = o => (from === 'log' || from === 'dlog' || from === 'history' || reduceMotion() ? '' : ` land" style="--o:${o}`);
   let rows = '';
   for (let i = 0; i < n; i++) {
     const s = bySlot[i];
@@ -1168,17 +1179,19 @@ function logBodyHTML(m) {
   const vid = ytId(ex.video);
   // Finish (this page's workout): on its last exercise, or once all its planned sets are done
   const lastOfWorkout = !m.day.items.some((it, j) => j > m.idx && it.w === m.g);
-  const showFinish = (canFinish(k, m.g) || (k === todayKey() && !isFinished(k, m.g))) && (lastOfWorkout || setsLeft(k, m.g) === 0);
+  // (opened from History: no Finish, Add exercise or History here, since those lead to screens that belong to Today)
+  const fromHist = state.views[state.tab] === 'dlog';
+  const showFinish = !fromHist && (canFinish(k, m.g) || (k === todayKey() && !isFinished(k, m.g))) && (lastOfWorkout || setsLeft(k, m.g) === 0);
   const gname = gs.length > 1 && m.g !== OTHER ? ((gs.find(x => x.id === m.g) || {}).name || 'workout') : 'workout';
   const isLast = m.idx === m.total - 1;
   return `
     <div class="eyebrow">${k !== todayKey() ? fmtShort(k) + ' · ' : ''}Exercise ${m.idx + 1} of ${m.total}${gs.length > 1 ? ' · ' + esc((gs.find(x => x.id === m.g) || {}).name || '') : ''}</div>
     <div class="large-title">${esc(ex.name)}</div>
-    <button class="lastbar" id="history">
+    <${fromHist ? 'div' : 'button'} class="lastbar${fromHist ? ' still' : ''}" id="history">
       <span class="main"><span class="lb-label">${prevK ? `Last time · ${fmtShort(prevK)}` : 'Last time'}</span>
       ${prevK ? `<span class="lb-sets${land(0)}">${numText(setsCompact(prevSets), 'heavy')}</span>` : '<span class="lb-sets none">No earlier sessions</span>'}</span>
-      <span class="lb-more">History <span class="chev">${ICON_CHEV}</span></span>
-    </button>
+      ${fromHist ? '' : `<span class="lb-more">History <span class="chev">${ICON_CHEV}</span></span>`}
+    </${fromHist ? 'div' : 'button'}>
     ${ex.note ? `<button class="note-row" id="noteBtn" aria-label="Note: ${esc(ex.note)}. Tap to edit">${ICON_NOTE}<span class="note-t">${esc(ex.note)}</span></button>`
       : `<button class="note-add" id="noteBtn">${ICON_NOTE}Add a note</button>`}
     ${ex.instructions || vid ? `<details class="instr"><summary>Instructions</summary>
@@ -1196,7 +1209,7 @@ function logBodyHTML(m) {
       <button id="plus" aria-label="Add a set">+</button>
     </div>
     ${showFinish ? `<button class="primary go-finish finish-btn" id="finishHere">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish ${esc(gname)}</button>` : ''}
-    ${isLast ? `<button class="btn-tinted" id="addMore" ${showFinish ? '' : 'style="margin-top:22px"'}>${ICON_PLUS} Add exercise</button>` : ''}`;
+    ${isLast && !fromHist ? `<button class="btn-tinted" id="addMore" ${showFinish ? '' : 'style="margin-top:22px"'}>${ICON_PLUS} Add exercise</button>` : ''}`;
 }
 
 // Page dots: one per exercise. Tap one to jump there.
@@ -1213,7 +1226,7 @@ function pageHTML(k, i) {
 function goPage(k, i, slide) {
   const items = dayOf(k).items;
   if (i < 0 || i >= items.length) return;
-  go('log', { logExId: items[i].exId, logG: items[i].w, slide });
+  go(isLogView() ? state.views[state.tab] : 'log', { logExId: items[i].exId, logG: items[i].w, slide });
 }
 function pagerShell(k, i, body) {
   return `
@@ -1223,7 +1236,7 @@ function pagerShell(k, i, body) {
 }
 function wirePager(k, i) {
   state.slide = null;
-  $('back').onclick = () => go('day');
+  $('back').onclick = () => go(backOf(state.views[state.tab]) || 'day');
   wireTimer(k, state.logG);
   app.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { const j = Number(b.dataset.page); if (j !== i) goPage(k, j, j > i ? 'right' : 'left'); });
   const pager = $('pager');
@@ -1290,7 +1303,7 @@ function renderLog() {
   const changed = () => { save(); state.pending = null; render(); };
   if ($('finishHere')) $('finishHere').onclick = () => openFinish(k, m.g);
   if ($('addMore')) $('addMore').onclick = () => go('picker', { pickerQuery: '', pickerMode: 'exercises', anim: 'up' });
-  $('history').onclick = () => go('history', { stat: 'e1rm' });
+  if (state.views[state.tab] === 'log') $('history').onclick = () => go('history', { stat: 'e1rm', histBack: 'log' });
   $('noteBtn').onclick = () => openSheet({ type: 'note', exId: ex.id });
   $('plus').onclick = () => { haptic(); item.sets = n + 1; state.newRow = n; changed(); };   // the new row grows in
   $('minus').onclick = () => {
@@ -1330,7 +1343,10 @@ function renderLog() {
       }
       const res = toggleSet(k, idx, i);
       if (res === 'undone') { state.justUnticked = i; return changed(); }
-      if (res && res.bad) { if (res.w) wIn.classList.add('bad'); if (res.r) rIn.classList.add('bad'); return; }
+      if (res && res.bad) {
+        [[res.w, wIn], [res.r, rIn]].forEach(([b, el]) => { if (b) { el.classList.add('bad'); setTimeout(() => el.classList.remove('bad'), 550); } });
+        return;
+      }
       changed();
     };
   });
@@ -1350,9 +1366,42 @@ function padEl() {
     document.body.appendChild(el);
     el.addEventListener('pointerdown', e => e.preventDefault());       // keeps taps on the pad from stealing anything
     // (the path, not e.target: on iPhone the tap lands on a haptic label that steps out of the key while it's handled)
-    el.addEventListener('click', e => { const b = e.composedPath().find(n => n.dataset && n.dataset.k); if (b) padKey(b.dataset.k); });
+    el.addEventListener('click', e => { if (padDragged) return; const b = e.composedPath().find(n => n.dataset && n.dataset.k); if (b) padKey(b.dataset.k); });
+    padSwipe(el);
   }
   return el;
+}
+/* Pull the pad down to put it away (β: past 70 pt, or a flick). It follows the finger down and barely moves up; only the pad
+   moves, never the page under it (pull-to-close ignores touches on the pad). It keeps its contents while it slides away. */
+let padDragged = false;
+function padSwipe(el) {
+  let d = null;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length > 1 || !np) { d = null; return; }
+    const t = e.touches[0];
+    d = { y: t.clientY, dy: 0, on: false, ly: t.clientY, lt: performance.now(), v: 0 };
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    e.preventDefault();   // the page under the pad never scrolls or pulls from here
+    if (!d) return;
+    const t = e.touches[0], now = performance.now();
+    d.dy = t.clientY - d.y;
+    if (!d.on) { if (Math.abs(d.dy) < 10) return; d.on = true; padDragged = true; el.style.transition = 'none'; }
+    d.v = (t.clientY - d.ly) / Math.max(1, now - d.lt); d.ly = t.clientY; d.lt = now;
+    el.style.transform = `translateY(${(d.dy > 0 ? d.dy : d.dy / 8).toFixed(1)}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (!d) return;
+    const was = d; d = null;
+    if (!was.on) return;
+    setTimeout(() => { padDragged = false; }, 50);   // after the key's own click
+    // (an iPhone flick: where it would glide to, about half a second of its speed)
+    const close = was.dy > 70 || was.dy + Math.max(0, was.v) * 500 > 200;
+    el.style.transition = ''; el.style.transform = '';   // the pad's own spring takes it back, or slides it away from here
+    if (close && np) { haptic('select'); padClose(); }
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
 }
 function padOpen(exId, i, field) {
   const was = np;
@@ -1441,7 +1490,7 @@ function padDraw() {
 // Called after every screen draw: the pad follows the redrawn fields, or closes if you left the exercise
 function padAfterRender() {
   if (!np) return;
-  if (state.tab !== 'today' || state.views.today !== 'log' || state.logExId !== np.exId || state.logG !== np.g || state.sheet || !padInput()) {
+  if (!isLogView() || state.logExId !== np.exId || state.logG !== np.g || state.sheet || !padInput()) {
     padClose(); return;
   }
   padDraw();
@@ -1632,11 +1681,8 @@ function renderSummary() {
     <button class="primary" id="sumDone" style="margin-top:24px">Done</button>`;
   $('back').onclick = () => go('day');
   $('sumDone').onclick = () => go('day');
-  app.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => {
-    const exId = b.dataset.sx, items = dayOf(k).items;
-    const own = g !== undefined && items.some(i => i.exId === exId && i.w === g);
-    state.selected = k; go('log', { logExId: exId, logG: own ? g : null });
-  });
+  // An exercise opens its History on top (β); closing it comes back here
+  app.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { haptic('select'); go('history', { logExId: b.dataset.sx, stat: 'e1rm', histBack: 'summary' }); });
 }
 
 /* ================= Finger-following swipe ================= */
@@ -2035,28 +2081,42 @@ function renderCalendar() {
     return `<button class="${[k === tk && 'today', k < tk && 'past', sel && 'sel'].filter(Boolean).join(' ')}" data-k="${k}"
       aria-label="${fmtLong(k)}${k === tk ? ', today' : ''}${trained ? ', trained' : planned ? ', has a workout' : ''}"${sel ? ' aria-current="date"' : ''}><span class="num">${parse(k).getDate()}</span><span class="dot ${trained ? 'on' : planned ? 'plan' : ''}"></span></button>`;
   };
+  const monthHTML = x => monthGridHTML(x, cell).replace('cal mg-days', 'cal cal-days');
+  // It opens with its month at the top (no scroll jump while the sheet slides up: the months above it would show above
+  // the sliding sheet). The earlier months are added above once it has settled, keeping what you see in place.
+  if (state.calScroll) { state.calScroll = false; state.calFrom = dk(start); }
+  const from = state.calFrom ? Math.max(0, months.findIndex(x => dk(x) === state.calFrom)) : 0;
   app.innerHTML = `
     <header class="nav sheet-nav">${closeBtn('back', 'Close calendar')}<b>Calendar</b><button class="capsule glass" id="calToday">Today</button></header>
-    <div class="cal-months">${months.map(x => {
-      // Months off screen skip layout (CSS content-visibility) but keep their exact height, so it opens in the right place
-      const rows = Math.ceil(((x.getDay() - data.settings.weekStart + 7) % 7 + new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()) / 7);
-      return monthGridHTML(x, cell).replace('cal mg-days', 'cal cal-days').replace('<div class="mgrid"', `<div class="mgrid" style="contain-intrinsic-size:auto ${84 + 50 * rows}px"`);
-    }).join('')}</div>`;
+    <div class="cal-months">${months.slice(from).map(monthHTML).join('')}</div>`;
+  const list = app.querySelector('.cal-months');
+  const addEarlier = now => {
+    if (!state.calFrom || !list.isConnected) return;
+    // Not while a finger is down, a scroll is gliding or the sheet still moves (changing the scroll position would stop it)
+    if (!now && (touching || behindBusy || performance.now() - lastScroll < 150)) { calTimer = setTimeout(addEarlier, 200); return; }
+    state.calFrom = null;
+    const first = list.firstElementChild, y0 = first.getBoundingClientRect().top;
+    list.insertAdjacentHTML('afterbegin', months.slice(0, from).map(monthHTML).join(''));
+    window.scrollTo(0, window.scrollY + first.getBoundingClientRect().top - y0);
+    syncTopbar();
+  };
+  clearTimeout(calTimer);
+  if (from > 0) calTimer = setTimeout(addEarlier, SCREEN_MS + 50);
   const monthTop = d => {
     const el = app.querySelector(`.mgrid[data-m="${dk(mk(d.getFullYear(), d.getMonth()))}"]`), head = app.querySelector('header.nav');
-    // (offsets, not the on-screen position: the sheet is still sliding up when it opens)
-    return el ? app.offsetTop + el.offsetTop - parseFloat(getComputedStyle(app).marginTop) - head.offsetHeight - 4 : 0;
+    return el ? el.getBoundingClientRect().top + window.scrollY - head.getBoundingClientRect().bottom - 4 : 0;
   };
-  // Opens on its month (go() puts a new screen at the top first: this runs after that, before anything is drawn)
-  if (state.calScroll) { state.calScroll = false; requestAnimationFrame(() => { if (state.views[state.tab] === 'calendar') { window.scrollTo(0, monthTop(start)); syncTopbar(); } }); }
   $('back').onclick = () => go('day');
-  $('calToday').onclick = () => { haptic(); window.scrollTo({ top: monthTop(now), behavior: reduceMotion() ? 'auto' : 'smooth' }); };
-  app.querySelectorAll('.cal-days [data-k]').forEach(b => b.onclick = () => {
+  $('calToday').onclick = () => { haptic(); addEarlier(true); window.scrollTo({ top: monthTop(now), behavior: reduceMotion() ? 'auto' : 'smooth' }); };
+  list.onclick = e => {
+    const b = e.target.closest('[data-k]');
+    if (!b) return;
     const k = b.dataset.k;
     haptic();
     go('day', { selected: k, weekStart: startOfWeek(parse(k)), daySlide: k === state.selected ? null : k > state.selected ? 'right' : 'left' });
-  });
+  };
 }
+let calTimer = 0;
 
 /* ================= Progress + history (shared) ================= */
 const STATS = [
@@ -2079,26 +2139,46 @@ function seriesFor(exId, key) {
 }
 const fmtStat = (v, key) => key === 'volume' || key === 'reps' ? Math.round(v).toLocaleString('en-GB') : (Math.round(v * 10) / 10).toFixed(1);
 
+/* Chart ranges 3M / 6M / 1Y / All under the chart (β's ChartRange): remembered on this device (β: tt.range), default All.
+   "Latest" is always the latest session; the change and Best are for the range shown. */
+const RANGES = [{ key: 'm3', short: '3M', long: '3 months', months: 3 }, { key: 'm6', short: '6M', long: '6 months', months: 6 },
+                { key: 'y1', short: '1Y', long: '1 year', months: 12 }, { key: 'all', short: 'All', long: 'All time' }];
+const chartRange = () => { let v = null; try { v = localStorage.getItem('tt.range'); } catch (e) {} return RANGES.find(r => r.key === v) || RANGES[3]; };
+// The first day shown: today a number of months back (a day past the month's end becomes its last day, like Calendar in Swift)
+function rangeStart(r, today = todayKey()) {
+  if (!r.months) return null;
+  const d = parse(today), y = d.getFullYear(), m = d.getMonth() - r.months;
+  return dk(new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate())));
+}
+const inRange = (pts, r) => { const from = rangeStart(r); return from ? pts.filter(p => p.k >= from) : pts; };
 function progressHTML(exId) {
-  const stat = STATS.find(s => s.key === state.stat);
-  const pts = seriesFor(exId, stat.key);
-  const last = pts[pts.length - 1];
+  const stat = STATS.find(s => s.key === state.stat), rng = chartRange();
+  const all = seriesFor(exId, stat.key), pts = inRange(all, rng);
+  const last = all[all.length - 1];
   const best = pts.length ? Math.max(...pts.map(p => p.v)) : 0;
-  const diff = pts.length > 1 ? last.v - pts[0].v : 0;
+  const diff = pts.length > 1 ? pts[pts.length - 1].v - pts[0].v : 0;
   return `
     <div class="seg">${STATS.map(s => `<button data-s="${s.key}" class="${s.key === stat.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
     <div class="card">
-      ${pts.length ? `
+      ${all.length ? `
         <div class="hsub">Latest · ${fmtShort(last.k)}</div>
         <div class="headline">${fmtStat(last.v, stat.key)}<small>${stat.unit}</small></div>
         ${pts.length > 1 ? `<div class="hsub"><span class="${diff > 0 ? 'hsub up' : ''}">${diff >= 0 ? '+' : '−'}${fmtStat(Math.abs(diff), stat.key)} ${stat.unit}</span> since ${fmtTiny(pts[0].k)} · Best ${fmtStat(best, stat.key)}</div>` : ''}` : ''}
-      <div class="chart" id="chart"></div>
+      ${all.length && !pts.length ? `<div class="chart-none">No sessions in the last ${rng.long}.</div>` : '<div class="chart" id="chart"></div>'}
+      ${all.length ? `<div class="seg rng" data-set="range">${RANGES.map(r => `<button data-rng="${r.key}" class="${r === rng ? 'on' : ''}" aria-label="${r.long}">${r.short}</button>`).join('')}</div>` : ''}
     </div>
-    ${stat.key === 'e1rm' && pts.length ? '<div class="footnote">Best set of each session, estimated with the Wathan formula. Most accurate for sets of about 10 reps or fewer.</div>' : ''}`;
+    ${stat.key === 'e1rm' && all.length ? '<div class="footnote">Best set of each session, estimated with the Wathan formula. Most accurate for sets of about 10 reps or fewer.</div>' : ''}`;
 }
 function wireProgress(exId) {
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { state.stat = b.dataset.s; render(); });
-  drawChart($('chart'), seriesFor(exId, state.stat), STATS.find(s => s.key === state.stat));
+  app.querySelectorAll('[data-rng]').forEach(b => b.onclick = () => {
+    if (b.classList.contains('on')) return;
+    haptic('select');
+    try { localStorage.setItem('tt.range', b.dataset.rng); } catch (e) {}
+    state.soft = '.card .chart, .card .chart-none, .card .hsub';
+    render();
+  });
+  if ($('chart')) drawChart($('chart'), inRange(seriesFor(exId, state.stat), chartRange()), STATS.find(s => s.key === state.stat));
   wireHistory();
 }
 // History cards are drawn a screenful at a time: the first ones right away, more as you scroll near the end
@@ -2108,8 +2188,10 @@ let hist = null, histObs = null;
 function histCardHTML(h, k) {
   const ss = setsOf(h.exId, k, h.src);
   const best = Math.max(...ss.map(e1rm)), prId = h.prSet[k];
-  return `<div class="hcard"><div class="hcard-head"><b>${relDay(k)}</b><span>e1RM ${fmtStat(toU(best), 'e1rm')} ${U()}</span></div>
-    ${ss.map((s, i) => `<div class="hset"><span class="n">${i + 1}</span><span class="v">${numText(`${W(+s.weight)} ${U()} × ${s.reps | 0}`)}${prId === s.id ? '<span class="pr-badge">PR</span>' : ''}</span></div>`).join('')}</div>`;
+  // Your own days open that day's exercise screen on top (β); a friend's aren't tappable
+  const tap = h.tap && logStart(h.exId, k) != null, tag = tap ? 'button' : 'div';
+  return `<${tag} class="hcard${tap ? ' tap' : ''}"${tap ? ` data-hk="${k}" aria-label="${fmtLong(k)}: open the exercise on that day"` : ''}><div class="hcard-head"><b>${relDay(k)}</b><span>e1RM ${fmtStat(toU(best), 'e1rm')} ${U()}${tap ? `<i class="chev">${ICON_CHEV}</i>` : ''}</span></div>
+    ${ss.map((s, i) => `<div class="hset"><span class="n">${i + 1}</span><span class="v">${numText(`${W(+s.weight)} ${U()} × ${s.reps | 0}`)}${prId === s.id ? '<span class="pr-badge">PR</span>' : ''}</span></div>`).join('')}</${tag}>`;
 }
 function historyHTML(exId) {
   const src = state.statSrc || data.sets;
@@ -2124,13 +2206,14 @@ function historyHTML(exId) {
   // Redrawing the same screen (e.g. another stat) keeps as many cards as were already showing, so nothing jumps
   const key = `${state.tab}:${state.views[state.tab]}:${exId}:${src === data.sets ? 'me' : 'f'}`;
   const shown = hist && hist.key === key ? Math.max(hist.shown, HIST_CHUNK) : HIST_CHUNK;
-  hist = { key, exId, src, prSet, dates: dates.slice().reverse(), shown };
+  hist = { key, exId, src, prSet, dates: dates.slice().reverse(), shown, tap: src === data.sets && ['history', 'eDetail'].includes(state.views[state.tab]) };
   if (!dates.length) return '<div class="section">History</div><div class="group"><div class="empty">No sets logged yet.</div></div>';
   return `<div class="section">History</div><div id="hlist">${hist.dates.slice(0, shown).map(k => histCardHTML(hist, k)).join('')}</div>${shown < hist.dates.length ? '<div id="hmore" class="hmore" aria-hidden="true"></div>' : ''}`;
 }
 function wireHistory() {
   if (histObs) { histObs.disconnect(); histObs = null; }
   const more = $('hmore'), h = hist;
+  if ($('hlist') && h && h.tap) $('hlist').onclick = e => { const c = e.target.closest('[data-hk]'); if (c) openDayLog(c.dataset.hk, h.exId); };
   if (!more || !h || !('IntersectionObserver' in window)) return;
   histObs = new IntersectionObserver(es => {
     if (!es.some(e => e.isIntersecting) || hist !== h || !more.isConnected) return;
@@ -2151,7 +2234,7 @@ function renderHistory() {
     <div class="large-title">History</div>
     ${progressHTML(ex.id)}
     ${historyHTML(ex.id)}`;
-  $('back').onclick = () => go('log');
+  $('back').onclick = () => go(backOf('history'));
   wireProgress(ex.id);
 }
 
@@ -2217,14 +2300,16 @@ function drawChart(box, pts, stat) {
 window.addEventListener('resize', () => { if (!state.sheet && ['eDetail', 'history'].includes(state.views[state.tab])) render(); });
 
 /* ================= EXERCISES tab ================= */
+// "today", "yesterday", else "Sat 28 Nov" (β's lastLogged)
+const lastLogged = k => k === todayKey() ? 'today' : k === dk(addDays(parse(todayKey()), -1)) ? 'yesterday' : fmtShort(k);
 function renderExerciseList() {
   app.innerHTML = `
     <header class="nav"></header>
     <div class="large-title">Exercises</div>
     ${lib.error === 'rules' ? LIB_RULES_HELP : ''}
     ${searchHTML('q', 'Search')}
-    <div id="results"></div>
-    <button class="btn-tinted" id="newEx">${ICON_PLUS} Add exercise</button>`;
+    <button class="btn-tinted add-top" id="newEx">${ICON_PLUS} Add exercise</button>
+    <div id="results"></div>`;
   const q = $('q');
   q.value = state.exQuery;
   const draw = () => {
@@ -2234,7 +2319,7 @@ function renderExerciseList() {
     const fromLib = term ? libAll().filter(x => normName(x.name).includes(normName(term)) && !mineFor(x)).slice(0, 5) : [];
     $('results').innerHTML = (list.length || !fromLib.length ? `<div class="group">${list.length ? list.map(e => {
       const dates = exDates(e.id);
-      return cell({ attrs: `data-id="${e.id}"`, main: esc(e.name), sub: dates.length ? `Last logged ${fmtShort(dates[dates.length - 1])}` : 'Never logged' });
+      return cell({ attrs: `data-id="${e.id}"`, main: esc(e.name), sub: dates.length ? `Last logged ${lastLogged(dates[dates.length - 1])}` : 'Never logged' });
     }).join('') : `<div class="empty">${data.exercises.length ? 'None of your exercises match.' : 'No exercises yet. Tap Add exercise to pick from the database.'}</div>`}</div>` : '')
       + (fromLib.length ? `<div class="section">From the database</div><div class="group">${fromLib.map(x => libRowHTML(x, 'list')).join('')}</div>` : '');
     $('results').querySelectorAll('[data-id]').forEach(b => b.onclick = () => go('eDetail', { detailExId: b.dataset.id, stat: 'e1rm' }));
@@ -2471,7 +2556,6 @@ function renderPlanView() {
   const nx = isActive ? upNext() : null;
   const end = isActive ? planEnd(ap, p) : null;
   const coming = isActive ? Array.from({ length: 10 }, (_, i) => dk(addDays(parse(tk), i))).filter(k => !end || k < end) : [];
-  const pend = state.pending;
   app.innerHTML = `
     <header class="nav">${backBtn('Workouts')}<span class="spacer"></span><button class="capsule glass" id="editP">Edit</button></header>
     <div class="large-title">${esc(p.name)}</div>
@@ -2495,19 +2579,18 @@ function renderPlanView() {
           detail: `<span style="color:${d.items.length ? 'var(--label)' : 'var(--label2)'}">${label}${done ? ' ✓' : ''}</span>` });
       }).join('')}</div>
       <div class="footnote">Missed a workout? It waits for you and the rest moves along. Can't make a day? Open it in Today and tap Move on the workout: only that workout moves, the rest of the plan stays where it is.</div>
-      <div class="group" style="margin-top:24px"><button class="cell destructive ${pend === 'endP' ? 'confirm' : ''}" id="endP">${pend === 'endP' ? 'Tap again to end this plan' : 'End plan'}</button></div>`
+      <div class="group" style="margin-top:24px"><button class="cell destructive" id="endP">End plan</button></div>`
     : `<button class="primary" id="startP" ${p.days.length ? '' : 'disabled'}>Start plan</button>`}`;
   $('back').onclick = () => go('wList');
   $('editP').onclick = () => go('pEdit', { pdraft: { id: p.id, name: p.name, weeks: p.weeks, days: p.days.map(d => ({ ...d })) } });
   if ($('startP')) $('startP').onclick = () => openSheet({ type: 'planStart', planId: p.id });
   $('sendP').onclick = () => openSheet({ type: 'sendTo', kind: 'plan', id: p.id });
   app.querySelectorAll('[data-goday]').forEach(b => b.onclick = () => { const k = b.dataset.goday; state.views.workouts = 'wList'; state.tab = 'today'; state.views.today = 'day'; state.selected = k; state.weekStart = startOfWeek(parse(k)); render(); window.scrollTo(0, 0); });
-  if ($('endP')) $('endP').onclick = () => {
-    if (state.pending !== 'endP') { haptic('warn'); state.pending = 'endP'; return render(); }
+  if ($('endP')) $('endP').onclick = () => confirmAction({ title: `End ${p.name}?`, message: "Days you've already trained are kept; the planned days ahead disappear.", action: 'End plan', onOk: () => {
     // Keep days already filled in; future planned days disappear
     for (const k in data.days) if (k >= tk && (data.days[k].plan || data.days[k].rest) && !hasSets(k) && !data.days[k].session) delete data.days[k];
     data.activePlan = null; save(); state.pending = null; render();
-  };
+  } });
 }
 
 function renderPlanEdit() {
@@ -2533,7 +2616,7 @@ function renderPlanEdit() {
     <div class="group"><div class="set-row"><span class="lbl">Run for</span>
       <div class="mini-stepper"><button id="wkMinus" aria-label="Shorter">−</button><span style="min-width:84px">${dr.weeks ? plural(dr.weeks, 'week') : 'Ongoing'}</span><button id="wkPlus" aria-label="Longer">+</button></div></div></div>
     <div class="err" id="pErr"></div>
-    ${dr.id ? `<div class="group" style="margin-top:28px"><button class="cell destructive ${state.pending === 'delP' ? 'confirm' : ''}" id="delP">${state.pending === 'delP' ? 'Tap again to delete' : 'Delete Plan'}</button></div>` : ''}`;
+    ${dr.id ? `<div class="group" style="margin-top:28px"><button class="cell destructive" id="delP">Delete Plan</button></div>` : ''}`;
   const name = $('pName');
   name.value = dr.name;
   name.oninput = () => { dr.name = name.value; };
@@ -2555,12 +2638,11 @@ function renderPlanEdit() {
     else { id = uid(); data.plans.push({ id, name: nm, weeks: dr.weeks, days: dr.days }); }
     save(); go('pView', { pdraft: null, planId: id });
   };
-  if ($('delP')) $('delP').onclick = () => {
-    if (state.pending !== 'delP') { haptic('warn'); state.pending = 'delP'; return render(); }
+  if ($('delP')) $('delP').onclick = () => confirmAction({ title: 'Delete this plan?', action: 'Delete Plan', onOk: () => {
     if (data.activePlan && data.activePlan.planId === dr.id) data.activePlan = null;
     data.plans = data.plans.filter(p => p.id !== dr.id);
     save(); go('wList', { pdraft: null });
-  };
+  } });
 }
 
 /* Sheet: pick what a rotation day is */
@@ -2655,8 +2737,7 @@ function renderWorkoutEdit() {
     <div class="group"><div id="wList">${rows}</div><div class="cell-wrap"><button class="cell action" id="addToW">${plusLead}Add exercise</button></div></div>
     <div class="err" id="wErr"></div>
     ${dr.id ? `<div class="group" style="margin-top:28px"><button class="cell action" id="sendW" ${dr.items.length ? '' : 'disabled'}>${ICON_GIFT}Send to a friend</button></div>
-      <div class="group" style="margin-top:14px"><button class="cell destructive ${state.pending === 'delW' ? 'confirm' : ''}" id="delW">${state.pending === 'delW' ? 'Tap again to delete' : 'Delete Workout'}</button></div>
-      ${state.pending === 'delW' && usedIn.length ? `<div class="footnote" style="color:var(--red)">Used in ${usedIn.map(p => esc(p.name)).join(', ')}. Those days will become rest days.</div>` : ''}` : ''}`;
+      <div class="group" style="margin-top:14px"><button class="cell destructive" id="delW">Delete Workout</button></div>` : ''}`;
   const name = $('wName');
   name.value = dr.name;
   name.oninput = () => { dr.name = name.value; };
@@ -2673,11 +2754,11 @@ function renderWorkoutEdit() {
     else data.workouts.push({ id: uid(), name: nm, items: dr.items });
     save(); go('wList', { draft: null });
   };
-  if ($('delW')) $('delW').onclick = () => {
-    if (state.pending !== 'delW') { haptic('warn'); state.pending = 'delW'; return render(); }
-    data.workouts = data.workouts.filter(w => w.id !== dr.id);
-    save(); go('wList', { draft: null });
-  };
+  if ($('delW')) $('delW').onclick = () => confirmAction({
+    title: usedIn.length ? `Used in ${usedIn.map(p => p.name).join(', ')}. Those days will become rest days.` : 'Delete this workout?', action: 'Delete Workout', onOk: () => {
+      data.workouts = data.workouts.filter(w => w.id !== dr.id);
+      save(); go('wList', { draft: null });
+    } });
 }
 
 /* ================= Cloud: accounts + sync (Firebase) ================= */
@@ -2980,14 +3061,12 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.34';
+const APP_VERSION = '0.35';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   const m = $('themeColor'); if (m) m.content = dark ? '#000000' : '#f2f2f7';
 }
-const segHTML = (key, opts) => `<div class="seg sm" data-set="${key}">${opts.map(([v, l]) =>
-  `<button data-v="${v}" class="${String(data.settings[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
 // Save a backup file of all your data (share sheet on phones, download elsewhere)
 async function exportBackup() {
@@ -3004,6 +3083,34 @@ async function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// Units, Appearance and Week starts on are menus, like β's Pickers in its Settings form
+const PREF_MENUS = { units: { label: 'Units', options: [['metric', 'kg'], ['imperial', 'lb']] },
+                     theme: { label: 'Appearance', options: [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
+                     weekStart: { label: 'Week starts on', options: [[1, 'Monday'], [0, 'Sunday']] } };
+const ICON_UPDOWN = svg('<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>', 14, 2.4);
+/* A small menu drawn like iOS's: it grows out of the value you tapped, a ✓ on the current choice; tapping outside closes it */
+function openMenu(anchor, options, current, onPick) {
+  haptic('select');
+  document.querySelectorAll('.imenu').forEach(x => x.remove());
+  const el = document.createElement('div');
+  el.className = 'imenu';
+  el.innerHTML = `<div class="im-box glass" role="menu">${options.map(([v, label]) => `<button role="menuitemradio" aria-checked="${v === current}" data-i="${options.findIndex(o => o[0] === v)}">
+    <span class="im-check">${v === current ? ICON_OK : ''}</span>${esc(label)}</button>`).join('')}</div>`;
+  document.body.appendChild(el);
+  const box = el.firstElementChild, r = anchor.getBoundingClientRect(), vh = window.innerHeight, h = box.offsetHeight;
+  const below = r.bottom + 8 + h < vh - 16;
+  box.style.right = Math.max(12, window.innerWidth - r.right - 4) + 'px';
+  box.style.top = (below ? r.bottom + 8 : Math.max(12, r.top - 8 - h)) + 'px';
+  box.style.transformOrigin = `100% ${below ? 0 : 100}%`;
+  void box.offsetWidth; el.classList.add('on');
+  const close = () => { if (el.classList.contains('out')) return; el.classList.remove('on'); el.classList.add('out'); setTimeout(() => el.remove(), reduceMotion() ? 0 : 260); };
+  el.onclick = e => {
+    const b = e.target.closest('[data-i]');
+    close();
+    if (b) { haptic('select'); setTimeout(() => onPick(options[Number(b.dataset.i)][0]), 120); }
+  };
+  window.addEventListener('scroll', close, { once: true, passive: true });
+}
 function renderSettings() {
   const st = data.settings;
   const nSets = data.sets.length, nEx = data.exercises.length;
@@ -3024,9 +3131,8 @@ function renderSettings() {
 
     <div class="section">Preferences</div>
     <div class="group">
-      <div class="set-row"><span class="lbl">Units</span>${segHTML('units', [['metric', 'kg'], ['imperial', 'lb']])}</div>
-      <div class="set-row"><span class="lbl">Appearance</span>${segHTML('theme', [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}</div>
-      <div class="set-row"><span class="lbl">Week starts on</span>${segHTML('weekStart', [[1, 'Mon'], [0, 'Sun']])}</div>
+      ${Object.entries(PREF_MENUS).map(([key, m]) => `<button class="set-row menu-row" data-menu="${key}" aria-haspopup="menu"><span class="lbl">${m.label}</span>
+        <span class="mval">${esc((m.options.find(o => o[0] === st[key]) || m.options[0])[1])}${ICON_UPDOWN}</span></button>`).join('')}
       <div class="set-row"><span class="lbl">Default sets</span>
         <div class="mini-stepper"><button id="dsMinus" ${st.defaultSets <= 1 ? 'disabled' : ''} aria-label="Fewer default sets">−</button><span>${st.defaultSets}</span><button id="dsPlus" ${st.defaultSets >= 10 ? 'disabled' : ''} aria-label="More default sets">+</button></div></div>
     </div>
@@ -3037,7 +3143,7 @@ function renderSettings() {
       <button class="cell action" id="import">Import backup</button>
       ${pend && pend.startsWith('import') ? `<button class="cell destructive confirm" id="importOk">Replace everything with this backup?</button>` : ''}
     </div>
-    <div class="group"><button class="cell destructive ${pend === 'erase' ? 'confirm' : ''}" id="erase">${pend === 'erase' ? `Tap again to erase ${plural(nSets, 'set')} and ${plural(nEx, 'exercise')}${cloud.user ? ' on all your devices' : ''}` : 'Erase all workout data'}</button></div>
+    <div class="group"><button class="cell destructive" id="erase">Erase all workout data</button></div>
     <div class="footnote">${cloud.user ? 'Your workouts are backed up to your account and synced between your devices.' : "You're not signed in, so your workouts are stored only on this device. Sign in above, or export a backup now and then."}</div>
     <div class="err" id="setErr"></div>
     ${cloud.user ? `<div class="group" style="margin-top:28px"><button class="cell destructive" id="delAcct">Delete account</button></div>
@@ -3053,16 +3159,17 @@ function renderSettings() {
   if ($('signIn')) $('signIn').onclick = () => openSheet({ type: 'signin' });
   const name = $('pName');
   name.oninput = () => { st.name = name.value; save(); syncMyNameSoon(); app.querySelector('.avatar').textContent = (name.value.trim()[0] || '?').toUpperCase(); };
-  app.querySelectorAll('[data-set]').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => {
-    const key = g.dataset.set;
-    const v = key === 'weekStart' ? Number(b.dataset.v) : b.dataset.v;
-    if (st[key] === v) return;
-    st[key] = v;
-    if (key === 'units') state.drafts = {};            // typed-but-unsaved numbers were in the old unit
-    if (key === 'theme') applyTheme();
-    if (key === 'weekStart') state.weekStart = startOfWeek(parse(state.selected));
-    save(); state.pending = null; render();
-  }));
+  app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => {
+    const key = b.dataset.menu;
+    openMenu(b.querySelector('.mval'), PREF_MENUS[key].options, st[key], v => {
+      if (st[key] === v) return;
+      st[key] = v;
+      if (key === 'units') state.drafts = {};            // typed-but-unsaved numbers were in the old unit
+      if (key === 'theme') applyTheme();
+      if (key === 'weekStart') state.weekStart = startOfWeek(parse(state.selected));
+      save(); state.pending = null; render();
+    });
+  });
   $('dsMinus').onclick = () => { haptic(); st.defaultSets = Math.max(1, st.defaultSets - 1); save(); render(); };
   $('dsPlus').onclick = () => { haptic(); st.defaultSets = Math.min(10, st.defaultSets + 1); save(); render(); };
 
@@ -3086,11 +3193,10 @@ function renderSettings() {
     data = migrate(cleanBackup(state.importData)); state.importData = null; state.drafts = {};
     save(); applyTheme(); state.pending = null; render();
   };
-  $('erase').onclick = () => {
-    if (state.pending !== 'erase') { haptic('warn'); state.pending = 'erase'; return render(); }
+  $('erase').onclick = () => confirmAction({ title: `Erase ${plural(nSets, 'set')} and ${plural(nEx, 'exercise')}${cloud.user ? ' on all your devices' : ''}?`, message: "This can't be undone.", action: 'Erase all workout data', onOk: () => {
     data = migrate({ exercises: [], days: {}, sets: [], workouts: [], settings: data.settings });
     state.drafts = {}; save(); state.pending = null; render();
-  };
+  } });
 }
 
 /* ================= FRIENDS ================= */
@@ -3226,7 +3332,7 @@ function renderFriends() {
   if (!cloud.user) {
     app.innerHTML = head + meCell + `
       <div class="group hero">
-        <div class="hero-icon">${svg('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.5 14.6c2.4.2 4 1.7 4.5 4.4"/>', 40, 1.8)}</div>
+        <div class="hero-icon plain">${ICON_FRIENDS.replace('width="26" height="26"', 'width="52" height="52"')}</div>
         <h2>Train together</h2>
         <p>Add friends, share your training, and follow each other's progress. Sign in to get started.</p>
       </div>
@@ -3304,13 +3410,12 @@ function renderFriend() {
     <div class="group"><label class="set-row"><span class="lbl">Share my training with ${esc(name)}</span>
       <input type="checkbox" switch class="switch" id="shareSw" ${iShare ? 'checked' : ''}></label></div>
     <div class="footnote">${esc(name)} can see your workouts, sets and progress, but can't change anything.</div>
-    <div class="group" style="margin-top:28px"><button class="cell destructive ${state.pending === 'unfriend' ? 'confirm' : ''}" id="unfriend">${state.pending === 'unfriend' ? 'Tap again to remove' : 'Remove friend'}</button></div>`;
+    <div class="group" style="margin-top:28px"><button class="cell destructive" id="unfriend">Remove friend</button></div>`;
   $('back').onclick = () => go('friends');
   $('shareSw').onchange = e => setShare(l, e.target.checked).catch(err => { friends.error = err.code || err.message; });
-  $('unfriend').onclick = () => {
-    if (state.pending !== 'unfriend') { haptic('warn'); state.pending = 'unfriend'; return render(); }
+  $('unfriend').onclick = () => confirmAction({ title: `Remove ${name} as a friend?`, message: "You'll stop seeing each other's training. You can add each other again with your codes.", action: 'Remove friend', onOk: () => {
     state.pending = null; removeLink(l).then(() => go('friends'));
-  };
+  } });
   if ($('fRefresh')) $('fRefresh').onclick = () => { delete friends.cache[o]; render(); };
   wireProfileBody();
   wireGiftHistory(l);
@@ -3709,13 +3814,16 @@ function sheetDeleteAccount(el) {
       : `<div class="section">Confirm with your password</div><div class="group"><input class="field-input" id="daPass" type="password" autocomplete="current-password" placeholder="Password"></div>`}
     <div class="err" id="daErr">${esc(s.err || '')}</div>
     ${s.busy ? `<div class="footnote" style="text-align:center">${esc(s.busy)}</div>` : ''}
-    <button class="primary destructive-fill" id="daGo" ${s.busy ? 'disabled' : ''}>${s.armed ? 'Tap again to delete everything' : 'Delete account'}</button>`);
+    <button class="primary destructive-fill" id="daGo" ${s.busy ? 'disabled' : ''}>Delete account</button>`);
   $('sCancel').onclick = () => { if (!s.busy) closeSheet(); };
   $('daExport').onclick = () => exportBackup();
   if ($('daPass')) { $('daPass').value = s.pass || ''; $('daPass').oninput = e => { s.pass = e.target.value; }; }
   $('daGo').onclick = async () => {
     if (!google && !(s.pass || '').length) { s.err = 'Enter your password.'; return renderSheet(); }
-    if (!s.armed) { haptic('warn'); s.armed = true; s.err = ''; return renderSheet(); }
+    if (!s.armed) {
+      s.err = ''; renderSheet();
+      return confirmAction({ title: 'Delete your account and everything in it?', message: "This can't be undone.", action: 'Delete everything', onOk: () => { s.armed = true; $('daGo') && $('daGo').onclick(); } });
+    }
     s.err = '';
     try { await deleteAccount(s.pass, msg => { s.busy = msg; if (state.sheet === s) renderSheet(); }); }
     catch (e) {
@@ -3742,6 +3850,8 @@ function backOf(v) {
   if (v === 'pWorkout') return state.pwBack || profRoot();
   if (v === 'fEx') return state.fExBack || profRoot();
   if (v === 'lib') return state.libBack || 'eList';
+  if (v === 'dlog') return state.dlog ? state.dlog.back : 'day';
+  if (v === 'history') return state.histBack || 'log';
   return PULL_BACK[v];
 }
 // The training shown on the current profile: your own data, or the friend's cached copy
@@ -4070,7 +4180,7 @@ function sheetAcceptFriend(el) {
 // Pull a slid-up screen (or a sheet) down from the top to close it. It follows your finger,
 // the screen underneath grows back into place, and letting go early springs it back.
 let pullSync = () => {};
-const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', history: 'log', eDetail: 'eList', pView: 'wList', friend: 'friends', me: 'friends',
+const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', history: 1, dlog: 1, eDetail: 'eList', pView: 'wList', friend: 'friends', me: 'friends',
                     pWorkouts: 1, pWorkout: 1, fEx: 1, lib: 1 };   // 1 = depends on where you came from (backOf)
 (function pullToClose() {
   let p = null;
@@ -4080,7 +4190,7 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
     unhook(p); p = null;
     if (e.touches.length > 1) return;
     const t = e.target, touch = e.touches[0];
-    if (t.closest('input, textarea, .wheel, .grip, .chart, #dock, .pdots, .ghost')) return;
+    if (t.closest('input, textarea, .wheel, .grip, .chart, #dock, .pdots, .ghost, #numpad, .asheet')) return;
     const base = { x: touch.clientX, y: touch.clientY, axis: null, dy: 0, ly: touch.clientY, lt: performance.now(), v: 0 };
     const sheetEl = t.closest('.sheet');
     if (sheetEl) { if (sheetEl.scrollTop <= 0) p = { ...base, kind: 'sheet', el: sheetEl }; return; }
@@ -4137,14 +4247,16 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
     }
     // Put the screen underneath in place now, and keep a snapshot of this one on top to drag. The snapshot that stood in
     // for the screen underneath (#behind) hides meanwhile; it goes once the pull closes, and comes back if it doesn't.
-    p.saved = { views: { ...state.views }, logExId: state.logExId, detailExId: state.detailExId };
+    p.saved = { views: { ...state.views }, logExId: state.logExId, detailExId: state.detailExId, selected: state.selected, logG: state.logG, dlog: state.dlog };
     p.layer = ghost(true);
     p.layer.classList.add('sheetish');
     p.layer.style.transition = 'none';
-    p.toSheet = isSheetView(backOf(state.views[state.tab]));
+    const back = backOf(state.views[state.tab]);
+    p.toSheet = isSheetView(back);
     behindBusy = true;
     document.documentElement.classList.add('dock-hold');   // the tab bar comes back only if it closes
-    state.views[state.tab] = backOf(state.views[state.tab]);
+    leaveDlog(state.views[state.tab], back);
+    state.views[state.tab] = back;
     state.pending = null;
     render();
     p.hid = [...behind.querySelectorAll(p.toSheet ? '.b-sheet' : '.ghost')];
@@ -4161,6 +4273,9 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
   function end(e) {
     if (e && e._pull) return;
     if (e) e._pull = true;
+    // (the touched element may be gone by now, so the document never hears this touch end: count the fingers here too,
+    // or background redraws would wait for the next touch)
+    if (e && e.touches) touching = e.touches.length;
     unhook(p);
     if (!p || p.axis !== 'down') { p = null; pullSync(); return; }
     const q = p; p = null;
@@ -4187,7 +4302,8 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
       app.style.transform = tf; app.style.opacity = o;
       q.shown.forEach(x => fadeTo(x, 0));
       setTimeout(() => {
-        Object.assign(state, { logExId: q.saved.logExId, detailExId: q.saved.detailExId });
+        const { views, ...rest } = q.saved;
+        Object.assign(state, rest);
         state.views = q.saved.views;
         app.style.transition = app.style.transform = app.style.opacity = app.style.transformOrigin = '';
         render();
@@ -4200,6 +4316,31 @@ const PULL_BACK = { summary: 'day', log: 'day', picker: 'day', calendar: 'day', 
   document.addEventListener('touchend', end);
   document.addEventListener('touchcancel', end);
 })();
+
+/* ================= Confirm (iOS action sheet) =================
+   Deleting a workout or plan, ending a plan, removing a friend, deleting an exercise, erasing data or the account asks first,
+   the way β does (its confirmationDialog): a card from the bottom with the question, the red action, and Cancel under it.
+   Tapping outside cancels. (Replaces v0.34's "tap again".) */
+function confirmAction({ title, message = '', action, onOk }) {
+  haptic('warn');
+  document.querySelectorAll('.asheet').forEach(x => x.remove());
+  const el = document.createElement('div');
+  el.className = 'asheet'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', title);
+  el.innerHTML = `<div class="as-back"></div><div class="as-box">
+    <div class="as-card"><div class="as-head"><b>${esc(title)}</b>${message ? `<span>${esc(message)}</span>` : ''}</div>
+      <button class="as-btn danger" data-ok>${esc(action)}</button></div>
+    <button class="as-btn as-cancel" data-no>Cancel</button></div>`;
+  document.body.appendChild(el);
+  void el.offsetWidth; el.classList.add('on');
+  const close = ok => {
+    if (el.classList.contains('out')) return;
+    el.classList.remove('on'); el.classList.add('out');
+    setTimeout(() => el.remove(), reduceMotion() ? 0 : 420);
+    if (ok) { haptic('impact'); onOk(); } else haptic('select');
+  };
+  el.querySelector('[data-ok]').onclick = () => close(true);
+  el.querySelector('[data-no]').onclick = el.querySelector('.as-back').onclick = () => close(false);
+}
 
 /* ================= Bottom sheets ================= */
 // The page behind a sheet stays where it was: typing in a sheet can make iOS shift the page to make room for the keyboard,
@@ -4285,8 +4426,7 @@ function sheetExForm(el) {
           : 'Everyone using the app can find and add it (only the name, muscle group and equipment are shared). Leave it off for your own variations, like “Bench press, 2 s pause”.'}</div>`
       : `<div class="group"><div class="empty">Sign in to share exercises with the database. This one stays private.</div></div>`}
      <div class="err" id="fErr"></div>
-     ${ex ? `<div class="group" style="margin-top:28px"><button class="cell destructive ${state.pending === 'delEx' ? 'confirm' : ''}" id="sDel">${state.pending === 'delEx'
-        ? `Tap again to delete${setCount ? ` (and ${plural(setCount, 'logged set')})` : ''}` : 'Delete Exercise'}</button></div>` : ''}`);
+     ${ex ? `<div class="group" style="margin-top:28px"><button class="cell destructive" id="sDel">Delete Exercise</button></div>` : ''}`);
   const fName = $('fName'), fInstr = $('fInstr'), fVideo = $('fVideo'), fNote = $('fNote');
   fName.value = s.name; fInstr.value = s.instructions; fVideo.value = s.video; fNote.value = s.note;
   fNote.oninput = () => s.note = fNote.value;
@@ -4331,8 +4471,7 @@ function sheetExForm(el) {
     state.sheet = null;
     if (after) after(id); else render();
   };
-  if ($('sDel')) $('sDel').onclick = () => {
-    if (state.pending !== 'delEx') { haptic('warn'); state.pending = 'delEx'; return renderSheet(); }
+  if ($('sDel')) $('sDel').onclick = () => confirmAction({ title: `Delete ${ex.name}${setCount ? ` and ${plural(setCount, 'logged set')}` : ''}?`, action: 'Delete Exercise', onOk: () => {
     data.exercises = data.exercises.filter(e => e.id !== ex.id);
     data.sets = data.sets.filter(x => x.exId !== ex.id);
     data.workouts.forEach(w => { w.items = w.items.filter(i => i.exId !== ex.id); });
@@ -4345,7 +4484,7 @@ function sheetExForm(el) {
     if (rest && rest.exId === ex.id) stopRest();
     if (state.draft) state.draft.items = state.draft.items.filter(i => i.exId !== ex.id);
     save(); state.sheet = null; go('eList');
-  };
+  } });
 }
 
 /* Sheet: an exercise's note ("seat on 4"), shown every time you log that exercise. Private: never sent to friends. */
@@ -4473,7 +4612,7 @@ function checkNewDay() {
     if (state.selected === heldDay) {
       state.selected = tk; state.weekStart = startOfWeek(new Date()); redraw = true;
       // Screens that show the selected day's exercises go back to the day (a workout summary stays open)
-      if (['log', 'picker'].includes(state.views.today) && !state.sheet) { padClose(); state.views.today = 'day'; }
+      if (['log', 'dlog', 'picker'].includes(state.views.today) && !state.sheet) { padClose(); leaveDlog(state.views.today, 'day'); state.views.today = 'day'; }
     }
     heldDay = null;
   }

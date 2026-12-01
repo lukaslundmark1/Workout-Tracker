@@ -148,6 +148,7 @@
   .search input { flex: 1; border: 0; background: none; outline: none; font-size: 17px; height: 100%; padding: 0; -webkit-appearance: none; }
   .search input::placeholder { color: var(--label2); }
   .search input::-webkit-search-cancel-button { display: none; }
+  .btn-tinted.add-top { margin: 0 0 14px; }   /* Exercises: right under the search field (β) */
 
   /* Week strip */
   .weekhead { display: flex; align-items: center; gap: 8px; height: 56px; }
@@ -251,6 +252,10 @@
   .hsub { font-size: 15px; color: var(--label2); }
   .hsub.up { color: var(--green); font-weight: 500; }
   .chart { position: relative; height: 210px; margin: 12px 0 0; }
+  /* Chart ranges under the chart (β): a segmented switch; a range with no sessions says so in the chart's place */
+  .seg.rng { margin: 14px 0 0; }
+  .seg.rng button { height: 30px; font-size: 13px; font-weight: 600; }
+  .chart-none { height: 210px; margin: 12px 0 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--label2); font-size: 15px; }
   .chart svg { display: block; touch-action: pan-y; }
   .tip { position: absolute; top: 0; transform: translateX(-50%); color: var(--label); font-size: 13px; padding: 6px 12px; border-radius: 14px; white-space: nowrap; pointer-events: none; }
   .tip b { font-weight: 700; }
@@ -264,6 +269,12 @@
   #libRes .cell { content-visibility: auto; contain-intrinsic-size: auto 62px; }   /* long list: rows off screen skip layout */
   .hcard-head { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 18px 8px; }
   .hcard-head b { font-size: 17px; font-weight: 700; }
+  /* Your own History cards open that day's exercise screen (β's CardPressStyle: a light fill while pressed) */
+  button.hcard { display: block; width: 100%; text-align: left; color: inherit; transition: background .25s ease-out; }
+  button.hcard:active { background: var(--card2); transition: background .05s ease-out; }
+  .hcard .chev { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--label3); font-style: normal; }
+  .hcard .chev svg { width: 13px; height: 13px; }
+  .lastbar.still, .lastbar.still:active { cursor: default; background: var(--card); }
   .hcard-head span { font-size: 14px; color: var(--label2); font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 12px; font-weight: 500; }
   .hset { display: flex; align-items: center; padding: 8px 18px; font-variant-numeric: tabular-nums; }
   .hset .n { font-family: var(--rounded); width: 30px; height: 26px; border-radius: 13px; background: var(--fill); color: var(--label2); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-right: 14px; }
@@ -286,6 +297,36 @@
   .sheet-ghost .sheet { animation: sheetOut .5s var(--ease-soft) forwards; }
   .sheet-ghost .backdrop { animation: fadeOut .42s ease forwards; }
   @keyframes sheetOut { to { transform: translateY(115%); } }
+  /* Settings menus (β's Pickers): the row shows its value with ↕; the menu grows out of it like iOS's */
+  .set-row.menu-row { width: 100%; text-align: left; transition: background .35s ease-out; }
+  .set-row.menu-row:active { background: var(--pressed); transition: none; }
+  .mval { display: inline-flex; align-items: center; gap: 5px; color: var(--label2); font-size: 17px; }
+  .mval svg { color: var(--label3); }
+  .imenu { position: fixed; inset: 0; z-index: 40; }
+  .im-box { position: absolute; min-width: 200px; border-radius: 22px; padding: 6px 0; background: var(--sheet-card); box-shadow: 0 12px 40px rgba(0,0,0,.25);
+    transform: scale(.4); opacity: 0; transition: transform .22s ease-in, opacity .2s ease-in; }
+  .imenu.on .im-box { transform: none; opacity: 1; transition: transform .42s var(--bounce), opacity .15s ease-out; }
+  .im-box button { display: flex; align-items: center; width: 100%; height: 44px; padding: 0 22px 0 12px; font-size: 17px; text-align: left; color: var(--label); }
+  .im-box button:active { background: var(--fill); }
+  .im-check { width: 26px; display: inline-flex; color: var(--label); }
+  .im-check svg { width: 15px; height: 15px; }
+  @media (prefers-reduced-motion: reduce) { .im-box, .imenu.on .im-box { transform: none; } }
+  /* Confirm before deleting (β's confirmationDialog, drawn like iOS's action sheet): the question, the red action, Cancel below */
+  .asheet { position: fixed; inset: 0; z-index: 40; }
+  .as-back { position: absolute; inset: 0; background: var(--backdrop); opacity: 0; transition: opacity .3s ease; }
+  .as-box { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px;
+    transform: translateY(calc(100% + 24px)); transition: transform .38s cubic-bezier(.4,0,.2,1); }
+  .asheet.on .as-back { opacity: 1; }
+  .asheet.on .as-box { transform: none; transition: transform var(--dur-sheet) var(--ease-sheet); }
+  .as-card, .as-cancel { border-radius: 26px; overflow: hidden; background: var(--sheet-card); }
+  .as-head { padding: 16px 20px 14px; text-align: center; display: flex; flex-direction: column; gap: 4px; border-bottom: .5px solid var(--sep); }
+  .as-head b { font-size: 13px; font-weight: 600; color: var(--label2); line-height: 1.3; }
+  .as-head span { font-size: 13px; color: var(--label2); line-height: 1.3; }
+  .as-btn { display: block; width: 100%; height: 56px; font-size: 18px; text-align: center; transition: background .25s ease-out; }
+  .as-btn:active { background: var(--pressed); transition: none; }
+  .as-btn.danger { color: var(--red); }
+  .as-cancel { color: var(--tint); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .as-box, .asheet.on .as-box { transition: opacity .2s ease; transform: none; opacity: 0; } .asheet.on .as-box { opacity: 1; } }
   @keyframes fadeOut { to { opacity: 0; } }
   .sheet { background: var(--sheet-bg); } .sheet .group { background: var(--sheet-card); }
   @keyframes up { from { transform: translateY(110%); } }
@@ -427,6 +468,7 @@
   .inbox-ic { width: 36px; height: 36px; border-radius: 50%; background: var(--tint-soft); color: var(--tint); display: flex; align-items: center; justify-content: center; flex: none; }
   .hero { text-align: center; padding: 28px 22px 24px; }
   .hero-icon { width: 76px; height: 76px; border-radius: 24px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #34c759, #30b0c7); }
+  .hero-icon.plain { background: none; color: var(--tint); height: 52px; margin-bottom: 10px; }   /* Friends, signed out: a plain blue people icon (β) */
   .hero h2 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.02em; }
   .hero p { color: var(--label2); margin: 0; line-height: 1.4; font-size: 15px; }
 
@@ -549,6 +591,14 @@
   .rest-mid .lbl { font-size: 13px; color: var(--label2); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .rest-mid .t { font-family: var(--rounded); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .rest-in #rSkip { min-width: 42px; color: var(--label2); }
+  /* β's pill (v0.35): "REST 0:09 Barbell row" on one line, ✕ at the end, a little narrower, solid enough that text behind doesn't show */
+  #rest { width: min(calc(100% - 48px), 440px); }
+  .rest-in { background-color: color-mix(in srgb, var(--card) 75%, transparent); box-shadow: 0 6px 14px rgba(0,0,0,.14); }
+  .rest-mid .lbl { letter-spacing: .5px; }
+  .rest-mid .t { font-weight: 800; flex: none; }
+  .rest-in .rest-ex { max-width: none; flex: 1; min-width: 0; }
+  .rest-in #rSkip { width: 42px; min-width: 42px; display: flex; align-items: center; justify-content: center; transition: transform .35s var(--bounce); }
+  .rest-in #rSkip:active { background: none; transform: scale(.85); transition: transform .08s ease-out; }
 
   /* Move back a day sheet */
   .mv-opt:active { transform: scale(.98); }
@@ -684,7 +734,7 @@
   #numpad { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; z-index: 30;
     border-radius: 32px; padding: 10px 10px 12px; transform: translateY(calc(100% + 24px)); visibility: hidden;
     box-shadow: 0 -2px 0 rgba(255,255,255,.04) inset, 0 24px 60px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.08);
-    -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+    -webkit-user-select: none; user-select: none; touch-action: none; }   /* a swipe on it moves only the pad */
   #numpad.on { visibility: visible; transform: none; transition: transform var(--dur-sheet) var(--ease-sheet), visibility 0s; }
   #numpad.off { transition: transform .42s cubic-bezier(.4,0,.2,1), visibility 0s .42s; }
   body.np-open #app { padding-bottom: calc(420px + env(safe-area-inset-bottom)); }
@@ -723,7 +773,9 @@
   .setrow input { cursor: pointer; caret-color: transparent; }
   .setrow input.active { box-shadow: 0 0 0 2px var(--tint) inset; color: var(--label); background: var(--card); }
   .setrow input.active.fresh { background: var(--tint-soft); }
-  .setrow input.bad { box-shadow: 0 0 0 2px var(--red) inset; }
+  /* An empty field on a tick flashes red for 0.55 s (β): in quickly, out slowly */
+  .setrow input { transition: background .5s ease-out, color .2s, box-shadow .5s ease-out; }
+  .setrow input.bad, .setrow input.active.bad { box-shadow: 0 0 0 2px var(--red) inset; background-color: color-mix(in srgb, var(--red) 18%, transparent); transition: background .12s ease-out, box-shadow .12s ease-out; }
   /* ================= Scoreboard that plays (v0.32, like Training β) =================
      Heavy rounded digits wherever numbers show; in running text the digits are bold and the words small and grey (numText()).
      One-shot moments only, nothing with Reduce Motion. */
@@ -804,6 +856,11 @@
   .capsule.wg-sum { height: 36px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--tint); margin-top: 12px; }
   .primary.wg-finish { margin-top: 12px; }
   .drag-row .cell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* Today's exercise rows react like β's (a plain SwiftUI button): the row's content dims while pressed, no grey box */
+  #dayPager .drag-row > .cell:active:not(:disabled) { background: none; }
+  #dayPager .drag-row > .cell > * { transition: opacity .3s ease-out; }
+  #dayPager .drag-row > .cell:active:not(:disabled) > * { opacity: .5; transition: opacity .06s ease-out; }
+  #dayPager .drag-row.dragging > .cell > * { opacity: 1; transition: opacity .2s ease-out; }   /* picked up: back to full */
   /* The timer: running (red dot), paused (orange ⏸, the time frozen and grey), finished (green) */
   .tmark { display: inline-flex; align-items: center; justify-content: center; width: 11px; }
   .tpause { display: flex; color: var(--orange); }
@@ -863,7 +920,6 @@
   .nav.sheet-nav > :last-child { justify-self: end; }
   .nav.sheet-nav b { font-size: 17px; font-weight: 600; }
   .cal-months { display: flex; flex-direction: column; gap: 26px; padding: 4px 0 40px; }
-  .cal-months .mgrid { content-visibility: auto; }
   .cal.cal-days button { padding: 0; height: 50px; justify-content: center; gap: 3px; transition: transform .35s var(--bounce); }
   .cal.cal-days button:active { transform: scale(.88); transition: transform .1s ease-out; }
   .cal.cal-days .num { width: auto; height: auto; line-height: 1.2; border-radius: 0; font-size: 18px; }
@@ -895,6 +951,6 @@
 <nav id="dock" class="glass" aria-label="Navigation"></nav>
 <div id="sheet" hidden></div>
 
-<script src="app.js?v=25810cf09c"></script>
+<script src="app.js?v=4a7e63d086"></script>
 </body>
 </html>

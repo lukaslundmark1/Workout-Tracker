@@ -1,9 +1,9 @@
 // Bump this when you deploy a new version so old caches are cleared.
-const CACHE = 'tt-v69';
+const CACHE = 'tt-v74';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=25810cf09c',
+  './app.js?v=4a7e63d086',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
