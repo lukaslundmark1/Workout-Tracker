@@ -1,6 +1,9 @@
 # Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using the PR chips
 
-Updated 2026-11-30. **Everything is committed and pushed** (`main` = `origin/main`). Since the last handoff: PRs per set +
+Updated 2026-11-30; small update 2026-12-01: commit `5084984` (made from a web session at Lukas's request) changed β's plan
+footnote to "tap Move on the workout" and made `Clean.backup` keep β's extras (`w`, `v`, `moved`, `away`, `sessions`;
+`Clean.backupSet` / `backupDays`, same rules as app.js, new `SanitizeTests.testBackupKeepsBetaExtras`, all 73 tests pass).
+It reaches his phone on the next ▶ in Xcode or auto-renew. **Everything is committed and pushed** (`main` = `origin/main`). Since the last handoff: PRs per set +
 rows keep last week's values (section right below), the row divider goes behind the PR chip, and **auto-renew** (the Mac
 re-signs and installs β on his iPhone every few days by itself; "Where things stand"). His phone already runs the latest β
 (auto-renew installed `ce23a46` on 2026-11-29, good until Sun 6 Dec). **Next session, first thing:** ask Lukas how the PR
@@ -260,8 +263,8 @@ tracking types).
 ## Accounts and sync (how it works, for whoever changes it)
 - Each workout has its own timer: `sessions` on the day (`Model/Sessions.swift`); the day's `session` is kept as their span.
 - Days with several workouts add `w` (items, sets), `moved` (a day's workout) and `away` (day) to the shared format;
-  the web app keeps them. `Clean.backup` (a port of app.js) drops them, so a backup round trip loses the grouping
-  (older-day rules then group by workout again; an exercise in two workouts merges).
+  the web app keeps them. Since 2026-12-01 backups keep them too, in both apps (`Clean.backupSet` / `Clean.backupDays`, a
+  port of app.js `backupSet` / `backupDays`; friends' training is still cleaned without them).
 - `Model/SyncCore.swift`: Firebase-free and unit-tested (`SyncTests`): FNV hash (same as app.js), `ops` (what to send:
   changed records with `u = now`, `{deleted: true, u}` tombstones for records gone since the last sync), `merge` (incoming
   documents; first sync = account wins; the listener skips unchanged hashes), `listenFrom` (stable query, moves monthly),

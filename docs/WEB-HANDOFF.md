@@ -1,9 +1,11 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-12-01 by the session that built **v0.35** (step 5 below); v0.35 is live. Read `../CLAUDE.md` first (how Lukas works,
+Updated 2026-12-01 after **v0.35.1**. **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
+keep β's extras in both apps). Nothing from the list is open; the next session starts from Lukas's feedback (see the end). Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
-the code wins). **Don't change anything in `ios-native/`.**
+the code wins). **Don't change anything in `ios-native/`** for web work (v0.35.1 was the exception: Lukas asked for a
+fix in both apps, made and tested in both).
 
 ## The goal (Lukas, 2026-11-30)
 Make the web app (`app.js` + `index.html`) look, feel and behave as close as possible to Training β, the native SwiftUI app.
@@ -31,10 +33,19 @@ His rules for this work:
   very buggy, and the highlight when you tap an exercise.
 - **Step 5 = v0.35 is committed and live** (Lukas tried it and said push on 2026-12-01; DECISIONS → "Web app: the rest of
   the β list (v0.35)"). Lukas chose menus like β for Settings.
-- After v0.35 the list below is done. What's left is only what the web can't do (next section) and the small things at the end.
+- **v0.35.1 is committed and live** (5084984, Lukas asked for it on 2026-12-01): importing a backup keeps β's extras in both
+  apps, and β's plan footnote says Move (DECISIONS → "Backups keep β's extras; β's plan footnote").
+- The list below is done. What's left is only what the web can't do (next section).
+- **Not yet heard:** how v0.35 feels on his iPhone (the calendar opening, the row press, pulling the pad down, the action
+  sheets, the Settings menus). Ask first thing.
+- **Android:** Lukas's girlfriend may use the web app on Android (Chrome → ⋮ → Add to Home screen / Install app; β is
+  iPhone-only). The manifest is installable (192/512 icons, standalone) and haptics use `navigator.vibrate` there, but **the
+  app has never been checked on Android**: if she reports problems, test with Playwright's Chromium in an Android viewport
+  (`is_mobile`, `has_touch`, an Android user agent) and look for iOS-only assumptions (`IS_IOS`, safe-area insets, the
+  `switch` haptic trick, the custom number pad).
 - After v0.31 is live, Lukas can delete the old "Training" app (the Capacitor one, not "Training β") from his phone.
 
-## What's left, in the order Lukas agreed (one release each)
+## The agreed list (one release each, all done)
 
 ### ✅ Step 2 · v0.32: the "Scoreboard that plays" look (done, see DECISIONS)
 β reference: `UI/Theme.swift` (`Font.num`, `numFont`, `NumText`, `Grad`, `Burst`, `BounceOnce`, `Motion`), `UI/Log/SetRow.swift`
@@ -172,6 +183,16 @@ inline confirm.
 - Port logic by translating β's Swift line by line, then put β's test cases into `dev/test-shared.py`.
 - Write Playwright test output to a file (`> log 2>&1`), don't pipe it into `tail` under `timeout`: the browser keeps the pipe
   open and the command seems to hang (cost the v0.34 session a lot of time).
+- **Check motion mid-way, not only where it ends** (v0.35): the v0.34 calendar looked right at rest but was broken while it
+  slid. Take several screenshots in a row right after the tap, and log `scrollY` / positions per `requestAnimationFrame`.
+  Playwright's `webkit` (installed) is Safari's engine; use it when Lukas sees something Chromium doesn't.
+- `touching` (fingers on the screen) is counted by document listeners; a touch that ends on an element that was replaced
+  mid-gesture never reaches them. Gestures that swap the screen must update it themselves (pull-to-close does since v0.35).
+- A test that needs both apps (v0.35.1): `ios-native/TrainingTests/Fixtures/messy-backup.cleaned-by-app-js.json` is made by
+  running `cleanBackup()` from app.js in the page (Playwright `evaluate`) on `messy-backup.json`; β tests run on the second
+  Simulator with `xcodebuild test … -destination 'id=E641F2E5-E089-4733-A07E-CFB29E612F7F'` (73 tests, ~3 min in the
+  background); shut it down afterwards.
 
 ## A prompt to start the next session
-> Read CLAUDE.md and docs/WEB-HANDOFF.md, then do the next step of making the web app match Training β.
+> Read CLAUDE.md and docs/WEB-HANDOFF.md. The web app now matches Training β as far as the agreed list goes (v0.35.1 is live).
+> Ask Lukas how v0.35 feels on his iPhone and fix what he reports, one small release at a time, letting him try each locally first.
