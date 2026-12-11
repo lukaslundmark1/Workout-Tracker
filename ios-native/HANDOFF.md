@@ -1,4 +1,4 @@
-# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using Swap / Delete workout
+# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using Swap / Delete workout and the smoother fold
 
 Updated 2026-12-11 (session below: add into a workout, Swap, Delete workout, dragging rows like Apple's lists). Committed on
 `main`, **not pushed** (ask first); auto-renew brings it to his phone within ~4 days, ▶ in Xcode right away. Lukas tried the
@@ -13,6 +13,16 @@ rules: when docs and code disagree, the code wins. `../dev/README.md` → perfor
 "Performance (v0.26)" describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures)
 apply here. (Earlier, 2026-12-01: commit `5084984` from a web session changed β's plan footnote to "tap Move on the
 workout" and made `Clean.backup` keep β's extras, `SanitizeTests.testBackupKeepsBetaExtras`.)
+
+## Folding a workout while scrolled down glides (2026-12-11)
+Lukas: folding a workout on Today while scrolled down "jumps abruptly" to the top. Cause: the page gets shorter at once,
+and a ScrollView whose offset no longer fits snaps without animating. Fix in `DayPage` (TodayView.swift): the content
+is never shorter than the bottom of what's on screen (`hold`, a small `MinHeightLayout`, updated only at rest), and when
+the page shrinks, `pos.scrollTo(y:)` glides to the new end with `Motion.soft`, together with the fold; the hold
+lets go when the glide ends. Same for deleting a workout or an exercise. Checked frame by frame on the Simulator
+(fold at the bottom, and slightly scrolled so the page ends up shorter than the screen). Learned the hard way:
+`.frame(minHeight:)` stretched the content, so its measured height followed the hold (feedback loop); `scrollTo(y:)`
+already counts the bottom inset (adding it overshot by the tab bar's 83 pt, then jumped back).
 
 ## Swap, Delete workout, add into a workout, dragging like Apple (2026-12-11)
 Lukas asked for these as "bug fixes" and chose the placement himself (after rejecting three mocked-up options: a ⋯ menu,

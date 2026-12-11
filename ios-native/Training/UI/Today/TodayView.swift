@@ -231,9 +231,55 @@ struct DayPage: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 120)
             .animation(Motion.soft, value: day)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shrank(to: $0) }
+            // never shorter than where it's scrolled to, so a shrink (folding a workout) can't snap to the top
+            .modifier(HoldHeight(min: hold))
+        }
+        .scrollPosition($pos)
+        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, g in
+            scroll.geo = g
+            if scroll.phase == .idle && !scroll.gliding { keep(g) }
+        }
+        .onScrollPhaseChange { _, phase, ctx in
+            scroll.phase = phase
+            if phase == .idle && !scroll.gliding { keep(ctx.geometry) }
         }
         .scrollIndicators(.hidden)
         .scrollDisabled(store.reordering)
+    }
+
+    // Folding a workout (or removing one) while scrolled down: the content gets shorter at once, and a scroll view
+    // whose offset no longer fits jumps without animating (2026-12-11, Lukas). So the content is held at least as
+    // tall as the bottom of what's on screen (`hold`, updated only at rest, so bouncing at the end still works), and
+    // a shrink glides the scroll to where it can end up, with the same spring as the fold; at rest the hold lets go.
+    @State private var pos = ScrollPosition(edge: .top)
+    @State private var hold: CGFloat?
+    @State private var scroll = ScrollState()
+
+    private final class ScrollState {     // read during gestures without redrawing the page
+        var geo: ScrollGeometry?
+        var phase: ScrollPhase = .idle
+        var gliding = false               // the scroll is moving after a shrink: the hold waits for it
+    }
+
+    private func keep(_ g: ScrollGeometry) {
+        let bottom = g.contentOffset.y + g.containerSize.height - g.contentInsets.bottom
+        if hold.map({ abs($0 - bottom) > 0.5 }) ?? true { hold = bottom }
+    }
+
+    private func shrank(to height: CGFloat) {
+        guard let g = scroll.geo else { return }
+        // the end of the page once the hold lets go; `scrollTo(y:)` counts the bottom inset itself (adding it
+        // here overshot by the tab bar's height, checked frame by frame)
+        let fits = max(-g.contentInsets.top, height - g.containerSize.height)
+        guard g.contentOffset.y > fits + 0.5 else { return }
+        scroll.gliding = true
+        withAnimation(Motion.reduced ? .easeInOut(duration: 0.2) : Motion.soft, completionCriteria: .removed) {
+            pos.scrollTo(y: fits)
+        } completion: {
+            scroll.gliding = false
+            if scroll.phase == .idle, let g = scroll.geo { keep(g) }
+        }
     }
 
     private var empty: some View {
@@ -248,6 +294,27 @@ struct DayPage: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 34).padding(.bottom, 26).padding(.horizontal, 20)
+    }
+}
+
+/// Reports at least `min` points of height and puts the content at the top. Unlike `.frame(minHeight:)` it doesn't
+/// stretch the content, so the page's measured height stays its own (a stretched one fed back into the hold).
+private struct HoldHeight: ViewModifier {
+    let min: CGFloat?
+    func body(content: Content) -> some View { MinHeightLayout(min: min ?? 0) { content } }
+}
+
+private struct MinHeightLayout: Layout {
+    let min: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let v = subviews.first else { return .zero }
+        let s = v.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: s.width, height: max(s.height, min))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let v = subviews.first else { return }
+        let s = v.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        v.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: s.height))
     }
 }
 
