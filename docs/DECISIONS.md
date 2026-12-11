@@ -263,6 +263,31 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Fully native app: the "100× faster" pass and where the ceiling is (2026-12-12, Lukas)
+Lukas asked for animation fluidity and performance at least 100× better, or proof that the ceiling is reached.
+- **Measured with a fixed benchmark** (`-perfScript <repeats>` with `-perfData 104 -perfLog 1`, `Model/PerfScript.swift`): the
+  app plays the same 21 steps by itself (swipe days, open an exercise, swipe pages, tick/untick, pad, calendar, tabs, chart)
+  on a fixed day, and measures each: main-thread and app CPU, frames dropped, time lost to them. Commands go by
+  notification (a store property redrew the screens and skewed the numbers). It includes a **control: an empty sheet**.
+- **Fixes (all checked: same layout point for point, frames of the tick, calendar fling, light + dark, 79 tests):**
+  `MinHeightLayout` (yesterday's fold fix) laid each Today page out three times per pass, ⅔ of the app's own CPU on Today;
+  pager pages get the pager's height (`containerRelativeFrame([.horizontal, .vertical])`): the pagers measured a page's
+  whole content to find its height in the first frame of a swipe/open (swiping back to a full day 3 dropped frames → 1);
+  calendar months above the one it opens on are blanks of their exact height until they come on screen (`MonthSlot`);
+  a set's digits change colour by fading a new text in (a colour change on a `numericText` text redrew it, blur and all,
+  on the CPU every frame); numbers drawn many times use `Text(verbatim:)` (interpolated `Text("…\(x)")` is a localised
+  key, parsed and looked up on every draw; the app has no translations); chart points worked out once.
+- **Results (Simulator, median of 5):** calendar open: lost 184 → 115 ms, CPU −34%; exercise open 126 → 110 ms lost;
+  tick/untick −16–19% app CPU; swiping back to a day 50 → 26–33 ms lost. Several steps already lose 0 frames (day swipe, page
+  back, pad open/typing/close): every frame is on time, nothing left to gain.
+- **Why 100× can't be reached (the proof):** (1) an *empty* sheet already loses ~46–50 ms opening and closing (UIKit's sheet
+  presentation); with the 6 sheet steps at that floor and 0 everywhere else, the benchmark's total lost time could go from
+  958 ms (start) to 286 ms at best: 3.3×, not 100×. (2) Training's own code (view bodies, store, model) is 3–5% of main-thread
+  time after the fixes (Time Profiler, per step); removing it entirely would make the main thread ≤ 5% faster. The rest is
+  SwiftUI / UIKit / Core Animation drawing and animating what's on screen. (3) Fluidity can't exceed every frame on time.
+- Not done: a check on the phone itself (Instruments' Animation Hitches only works on a device; the Simulator's numbers
+  vary ±15% and are not a phone's). `-perfData` no longer touches the sample-data flag, so it's safe to run on his phone.
+
 ## Fully native app: Swap, Delete workout, add into a workout (2026-12-11, Lukas)
 - Lukas: you should be able to add and swap exercises in a workout that's planned for a day, and delete a whole workout at
   once. He turned down three mocked-up layouts (a ⋯ menu per workout, an Edit mode, row menus) and chose this himself:

@@ -95,10 +95,12 @@ struct ProgressCard: View {
     var body: some View {
         let _ = Perf.body("ProgressCard")
         let x = ix ?? store.index
-        let all = x.series(exId, stat, store.units), pts = x.series(exId, stat, store.units, range, today: store.today), unit = store.statUnit(stat)
+        // every session once; the range is a filter of it (it used to work out every point twice)
+        let all = x.series(exId, stat, store.units), unit = store.statUnit(stat)
+        let pts = range.start(store.today).map { from in all.filter { $0.k >= from } } ?? all
         VStack(alignment: .leading, spacing: 2) {
             if let last = all.last {
-                Text("Latest · \(Fmt.short(last.k))").font(.system(size: 15)).foregroundStyle(Color.label2)
+                Text(verbatim: "Latest · \(Fmt.short(last.k))").font(.system(size: 15)).foregroundStyle(Color.label2)
                 Text("\(Text(fmtStat(last.v, stat)).font(.num(36, .heavy, dts)))\(Text(" " + unit).font(.rounded(17)).foregroundStyle(Color.label2))")
                     .contentTransition(.numericText()).monospacedDigit()
                 // change and best within the range shown
@@ -281,7 +283,7 @@ struct HistoryList: View {
             HStack(spacing: 6) {
                 Text(store.relDay(k)).fontWeight(.semibold).foregroundStyle(.primary)
                 Spacer()
-                Text("e1RM \(fmtStat(u.toU(ss.map(e1rm).max() ?? 0), .e1rm)) \(u.u)").font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
+                Text(verbatim: "e1RM \(fmtStat(u.toU(ss.map(e1rm).max() ?? 0), .e1rm)) \(u.u)").font(.system(size: 15)).foregroundStyle(Color.label2).monospacedDigit()
                 if tappable {
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.label3)
                 }
@@ -289,7 +291,7 @@ struct HistoryList: View {
             .padding(.bottom, 6)
             ForEach(Array(ss.enumerated()), id: \.element.id) { i, s in
                 HStack(spacing: 12) {
-                    Text("\(i + 1)").numFont(15).foregroundStyle(Color.label3).frame(width: 18, alignment: .leading)
+                    Text(verbatim: "\(i + 1)").numFont(15).foregroundStyle(Color.label3).frame(width: 18, alignment: .leading)
                     NumText(text: "\(u.w(s.weight)) \(u.u) × \(s.reps)", size: 17, weight: .bold)
                     if prs[k] == s.id {
                         Text("PR").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.orange)
@@ -303,7 +305,7 @@ struct HistoryList: View {
                                 Button { Haptics.select(); playing = VideoRoute(setId: s.id, start: id) } label: { VideoThumb(id: id, size: 52) }
                                     .buttonStyle(PressStyle(scale: 0.92))
                             }
-                            if vs.count > 3 { Text("+\(vs.count - 3)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.label2) }
+                            if vs.count > 3 { Text(verbatim: "+\(vs.count - 3)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.label2) }
                         }
                     }
                 }

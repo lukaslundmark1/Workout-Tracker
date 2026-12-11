@@ -9,11 +9,9 @@ struct MonthGrid<Cell: View>: View {
     var body: some View {
         let firstDay = store.data.settings.weekStart
         let names = firstDay == 0 ? ["S", "M", "T", "W", "T", "F", "S"] : ["M", "T", "W", "T", "F", "S", "S"]
-        let lead = Day0.between(Day0.weekStart(m, firstDay: firstDay), m)
-        let count = Day0.between(m, MonthGrid.monthStart(m, plus: 1))
-        let rows = (lead + count + 6) / 7
+        let (lead, count, rows) = MonthGrid.shape(m, firstDay: firstDay)
         VStack(alignment: .leading, spacing: 10) {
-            Text("\(Fmt.month(m)) \(String(Fmt.year(m)))").font(.system(size: 20, weight: .bold)).padding(.horizontal, 4)
+            Text(verbatim: "\(Fmt.month(m)) \(String(Fmt.year(m)))").font(.system(size: 20, weight: .bold)).padding(.horizontal, 4)
             // Plain rows of seven (it was a LazyVGrid: a lazy grid in every month of a lazy list of months made opening
             // the calendar take ~300 ms with two years of training; a month is only 28–42 cells)
             VStack(spacing: 6) {
@@ -37,6 +35,19 @@ struct MonthGrid<Cell: View>: View {
         }
     }
 
+    /// Empty cells before the 1st, days in the month, rows of seven
+    static func shape(_ m: String, firstDay: Int) -> (lead: Int, count: Int, rows: Int) {
+        let lead = Day0.between(Day0.weekStart(m, firstDay: firstDay), m)
+        let count = Day0.between(m, MonthGrid.monthStart(m, plus: 1))
+        return (lead, count, (lead + count + 6) / 7)
+    }
+    /// The height a month takes (its fonts are fixed sizes, so it depends only on its rows), a little generous
+    static func height(rows: Int) -> CGFloat {
+        let title = ceil(UIFont.systemFont(ofSize: 20, weight: .bold).lineHeight)
+        let letters = ceil(UIFont.systemFont(ofSize: 12, weight: .semibold).lineHeight)
+        return title + 10 + 12 + letters + CGFloat(rows) * (50 + 6) + 12 + 2
+    }
+
     static func monthStart(_ k: String, plus n: Int = 0) -> String {
         let first = Day0.add(k, 1 - Day0.dayOfMonth(k))
         guard n != 0, let p = Day0.parts(first) else { return first }
@@ -57,7 +68,7 @@ struct CalendarDay: View {
         let trained = store.hasSets(k)
         let planned = !trained && !store.dayOf(k).items.isEmpty
         VStack(spacing: 3) {
-            Text("\(Day0.dayOfMonth(k))")
+            Text(verbatim: "\(Day0.dayOfMonth(k))")
                 .font(.rounded(18, isToday || highlighted ? .bold : .medium))
                 .foregroundStyle(highlighted ? .white : isToday ? Color.red : k < store.today ? Color.label2 : Color.primary)
             ZStack {
@@ -102,14 +113,18 @@ struct CalendarSheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
+                    let startM = MonthGrid<EmptyView>.monthStart(start), firstDay = store.data.settings.weekStart
                     ForEach(months, id: \.self) { m in
-                        MonthGrid(m: m) { k in
-                            Button {
-                                Haptics.select()
-                                pick(k)
-                                dismiss()
-                            } label: { CalendarDay(k: k, highlighted: k == store.selected) }
-                            .buttonStyle(PressStyle(scale: 0.88))
+                        MonthSlot(height: MonthGrid<EmptyView>.height(rows: MonthGrid<EmptyView>.shape(m, firstDay: firstDay).rows),
+                                  shown: m >= MonthGrid<EmptyView>.monthStart(startM, plus: -1) && m <= MonthGrid<EmptyView>.monthStart(startM, plus: 2)) {
+                            MonthGrid(m: m) { k in
+                                Button {
+                                    Haptics.select()
+                                    pick(k)
+                                    dismiss()
+                                } label: { CalendarDay(k: k, highlighted: k == store.selected) }
+                                .buttonStyle(PressStyle(scale: 0.88))
+                            }
                         }
                     }
                 }
@@ -137,5 +152,27 @@ struct CalendarSheet: View {
         .pageColors()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+    }
+}
+
+/// A month in the calendar's list, at its exact height: blank until it comes on screen (2026-12-11, performance).
+/// To open on a month, the lazy list measures every month above it; built for real, that was ~30 months of 35 cells
+/// each in the sheet's first frame (~130 ms over what an empty sheet costs). A blank of the same height measures for free.
+private struct MonthSlot<Content: View>: View {
+    let height: CGFloat
+    @State private var shown: Bool
+    @ViewBuilder var content: () -> Content
+
+    init(height: CGFloat, shown: Bool, @ViewBuilder content: @escaping () -> Content) {
+        self.height = height; self.content = content
+        _shown = State(initialValue: shown)
+    }
+
+    var body: some View {
+        Group {
+            if shown { content() } else { Color.clear }
+        }
+        .frame(height: height, alignment: .top)
+        .onAppear { if !shown { shown = true } }
     }
 }

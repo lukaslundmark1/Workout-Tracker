@@ -30,7 +30,7 @@ struct LogView: View {
                         LogPage(day: day, idx: i, openedAt: openedAt, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, goTo: { exId, g in
                             if let j = items.firstIndex(where: { $0.exId == exId && $0.w == g }) { Motion.run(Motion.screen) { pos = j } }
                         })
-                            .containerRelativeFrame(.horizontal)
+                            .containerRelativeFrame([.horizontal, .vertical])   // (both: with only the width, the pager measured the page's whole content to know its height, ~25 ms in the first frame of a swipe or an open; 2026-12-11)
                             .id(i)
                     }
                 }

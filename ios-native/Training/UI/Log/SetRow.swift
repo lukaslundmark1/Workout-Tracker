@@ -33,7 +33,7 @@ struct SetRow: View, Equatable {
         let done = r.done
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(r.i + 1)").numFont(17).foregroundStyle(done != nil ? Color.primary : Color.label3)
+                Text(verbatim: "\(r.i + 1)").numFont(17).foregroundStyle(done != nil ? Color.primary : Color.label3)
                 if let done, let first = done.v?.first {
                     // linked video(s): tap to play
                     Button { Haptics.select(); playing = VideoRoute(setId: done.id, start: first) } label: {
@@ -92,6 +92,11 @@ struct SetRow: View, Equatable {
                 .foregroundStyle(value.isEmpty ? AnyShapeStyle(Color.label3) : pr ? AnyShapeStyle(Grad.pr) : AnyShapeStyle(done || active ? Color.primary : Color.label3))
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
+                // A new colour is a new text fading in over the old (2026-12-11, performance): a colour change on a
+                // rolling-number text redrew it, blur and all, on the CPU every frame of the tick (~⅓ of a tick's work).
+                // Opacity is the GPU's; the numbers still roll when they change.
+                .id(value.isEmpty ? 0 : pr ? 2 : done || active ? 1 : 0)
+                .transition(.opacity)
                 // ticked: the digits roll up into place, reps a beat after the weight
                 .keyframeAnimator(initialValue: 0.0, trigger: roll) { v, y in v.offset(y: y).opacity(1 - Double(y) / 16) } keyframes: { _ in
                     MoveKeyframe(0)

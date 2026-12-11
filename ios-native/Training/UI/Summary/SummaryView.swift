@@ -160,8 +160,8 @@ struct SummaryView: View {
         case .same:   // grey, between the green ▲ and the red ▼
             Image(systemName: "equal").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.label2)
                 .frame(minWidth: 22).accessibilityLabel("Same as last time")
-        case .up(let p): Text("▲ \(p)%").fontWeight(.semibold).foregroundStyle(Color.green).monospacedDigit()
-        case .down(let p): Text("▼ \(p)%").fontWeight(.semibold).foregroundStyle(Color.red).monospacedDigit()
+        case .up(let p): Text(verbatim: "▲ \(p)%").fontWeight(.semibold).foregroundStyle(Color.green).monospacedDigit()
+        case .down(let p): Text(verbatim: "▼ \(p)%").fontWeight(.semibold).foregroundStyle(Color.red).monospacedDigit()
         }
     }
 }

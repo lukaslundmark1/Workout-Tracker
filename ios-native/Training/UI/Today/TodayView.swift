@@ -185,7 +185,7 @@ struct TodayView: View {
                     ForEach(dayWin, id: \.self) { off in
                         DayPage(k: dayKey(off), onOpen: { openLog = $0 }, onAdd: { showAdd = true }, onFinish: { finishFor = $0 },
                                 onMove: { moveFor = $0 })
-                            .containerRelativeFrame(.horizontal)
+                            .containerRelativeFrame([.horizontal, .vertical])   // (both: with only the width, the pager measured the page's whole content to know its height, ~25 ms in the first frame of a swipe or an open; 2026-12-11)
                     }
                 }
                 .scrollTargetLayout()
@@ -322,10 +322,11 @@ private struct MinHeightLayout: Layout {
         let s = v.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         return CGSize(width: s.width, height: max(s.height, min))
     }
+    // Placed with the same proposal it was measured with (width, no height), so the page is laid out once per pass:
+    // measuring again here and placing with its height as a new proposal laid it out three times (2026-12-11,
+    // performance: ⅔ of the app's own time on Today, every frame of a swipe and of a tick behind the exercise screen).
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard let v = subviews.first else { return }
-        let s = v.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-        v.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: s.height))
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }
 

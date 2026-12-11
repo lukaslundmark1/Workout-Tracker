@@ -199,9 +199,11 @@ final class Store {
         self.persist = persist
         let disk = data == nil ? Store.loadFromDisk() : nil
         self.data = data ?? disk ?? (Perf.fixture ? SampleData.make(weeks: Perf.dataWeeks, dense: true) : SampleData.make())
-        if persist && data == nil && disk == nil { UserDefaults.standard.set(true, forKey: Store.sampleKey) }
+        // (the made-up test training of -perfData never marks anything: on a phone with real training it would
+        // otherwise flag that training as the sample, 2026-12-11)
+        if persist && !Perf.fixture && data == nil && disk == nil { UserDefaults.standard.set(true, forKey: Store.sampleKey) }
         // Installed before accounts existed: the sample training is recognised by its plan
-        if persist && data == nil && UserDefaults.standard.object(forKey: Store.sampleKey) == nil {
+        if persist && !Perf.fixture && data == nil && UserDefaults.standard.object(forKey: Store.sampleKey) == nil {
             UserDefaults.standard.set(self.data.plans.contains { $0.id == "sample-ppl" }, forKey: Store.sampleKey)
         }
         self.rest = Store.loadRest()

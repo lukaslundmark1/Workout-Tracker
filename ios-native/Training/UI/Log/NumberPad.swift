@@ -38,7 +38,7 @@ struct NumberPad: View {
             VStack(spacing: 0) {
                 // Set N · kg | Reps · Next (sized so "Next set ›" fits at the standard text size on a 6.3" phone)
                 HStack(spacing: 4) {
-                    Text("Set \(p.i + 1)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.label2)
+                    Text(verbatim: "Set \(p.i + 1)").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.label2)
                         .contentTransition(.numericText()).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 0) {
                         segButton(u.u, on: isW) { key(press: "w") }

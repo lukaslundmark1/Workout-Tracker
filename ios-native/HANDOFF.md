@@ -16,6 +16,15 @@ rules: when docs and code disagree, the code wins. `../dev/README.md` → perfor
 apply here. (Earlier, 2026-12-01: commit `5084984` from a web session changed β's plan footnote to "tap Move on the
 workout" and made `Clean.backup` keep β's extras, `SanitizeTests.testBackupKeepsBetaExtras`.)
 
+## Performance pass: "100× faster" and the ceiling (2026-12-12, branch `perf`)
+Lukas asked for 100× better fluidity/performance or proof of the ceiling. Details, numbers and the proof: DECISIONS →
+"the 100× faster pass". **Benchmark:** `CONF=Release ./dev/run-sim.sh launch <UDID> -perfData 104 -perfLog 1 -perfScript 5`
+then read `Documents/perf-results.json` from `simctl get_app_container … data` (~2.5 min for 5 repeats). Compare builds
+with the same benchmark; the empty-sheet control step is the floor for any sheet. Under Instruments, *launch* the app with
+`xctrace record --launch -- <app path> <args>` (attaching by pid hung twice); each step is a signpost interval, so samples
+can be split per step. Rules learned: give pager pages both dimensions; no colour changes on `numericText` texts (fade a
+new text in); `Text(verbatim:)` for numbers in lists; a custom `Layout` must place with the proposal it measured with.
+
 ## Folding a workout while scrolled down glides (2026-12-11)
 Lukas: folding a workout on Today while scrolled down "jumps abruptly" to the top. Cause: the page gets shorter at once,
 and a ScrollView whose offset no longer fits snaps without animating. Fix in `DayPage` (TodayView.swift): the content
