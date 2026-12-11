@@ -263,6 +263,22 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Fully native app: Swap, Delete workout, add into a workout (2026-12-11, Lukas)
+- Lukas: you should be able to add and swap exercises in a workout that's planned for a day, and delete a whole workout at
+  once. He turned down three mocked-up layouts (a ⋯ menu per workout, an Edit mode, row menus) and chose this himself:
+- **Adding:** from Today's "Add exercise / workout" an exercise still goes to Other exercises; from "Add exercise" on the
+  exercise screen's last page it goes into that page's workout.
+- **Swap** sits next to Add a note and Link video on the exercise screen. It replaces the exercise in the same place with the
+  same number of sets, on that day only (the saved workout and the plan don't change). Not once a set is logged for it in
+  that workout (those sets belong to the old exercise).
+- **Delete workout:** a red trash next to Move ("deleting a workout should be easy"). One tap when nothing is logged; with
+  logged sets it asks once more with a red "Delete", like a row's trash, and the sets go too. A deleted planned workout
+  counts that day as skipped; the rest of the plan stays where it is (same as emptying the day).
+- **Dragging rows like Apple's lists:** the row you hold always stays exactly under your finger and the others move out of
+  its way (Lukas: the earlier version, where the held row moved with the list, looked buggy). It lifts (grows a little,
+  shadow fades in) and on letting go glides into its place while lowering, like iOS. Lukas: "feels right".
+- β only for now; the web app has neither Swap nor Delete workout. No data format change.
+
 ## Backups keep β's extras; β's plan footnote (web v0.35.1, 2026-12-01, Lukas)
 - **Importing a backup keeps β's extras in both apps** (it used to drop them, so a restored backup lost which workout each set
   and exercise belonged to, set videos, moved workouts and per-workout timers): `w` on sets and on a day's exercises, `v` on

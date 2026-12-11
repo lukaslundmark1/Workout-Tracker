@@ -9,6 +9,7 @@ struct WorkoutGroupView: View {
     var onMove: () -> Void
     var onFinish: () -> Void
     @State private var summaryHop = 0
+    @State private var armed = false        // delete tapped once on a workout with logged sets
 
     var body: some View {
         let _ = Perf.body("WorkoutGroupView")
@@ -55,6 +56,7 @@ struct WorkoutGroupView: View {
                     .accessibilityLabel("Move \(group.name) to another day")
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 }
+                deleteButton(logged: logged)
             }
             .padding(.horizontal, 4)
             if logged || store.sessionOf(k, group.id) != nil {
@@ -95,6 +97,37 @@ struct WorkoutGroupView: View {
         }
     }
 
+    /// The whole workout off this day in one tap (2026-12-11, Lukas); like a row's trash, it asks once more
+    /// ("Delete") when sets are logged, since they go too.
+    private func deleteButton(logged: Bool) -> some View {
+        Button {
+            if logged && !armed {
+                Haptics.warn()
+                withAnimation(Motion.pop) { armed = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if armed { withAnimation(Motion.pop) { armed = false } } }
+                return
+            }
+            armed = false
+            Motion.run { store.removeGroup(group.id, from: k) }
+        } label: {
+            Group {
+                if armed {
+                    Text("Delete").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(height: 32).background(Color.red, in: Capsule())
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                } else {
+                    Image(systemName: "trash").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.red)
+                        .frame(width: 32, height: 32)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.88))
+        .accessibilityLabel(armed ? "Delete \(group.name) and its logged sets" : "Delete \(group.name) from this day")
+    }
+
     private var finishTitle: String { group.id == otherGroup ? "Finish workout" : "Finish \(group.name)" }
 
     /// Under the name: finished time, or (folded) "4 exercises · 3 of 12 sets"
@@ -132,6 +165,8 @@ struct DayExerciseList: View {
 
     @State private var drag = Reorder()
     @State private var dragging: String?
+    @State private var settling = false              // let go: the copy is gliding into its place
+    @State private var raised = false                // the copy is lifted (grown a little, with its shadow)
     @State private var heights: [String: CGFloat] = [:]
     @State private var armed: String?                // trash tapped once on an exercise with logged sets
     @State private var droppedAt = Date.distantPast  // the tap that ends a drag doesn't open the exercise
@@ -144,23 +179,37 @@ struct DayExerciseList: View {
             ForEach(Array(ids.enumerated()), id: \.element) { i, id in
                 if let it = items.first(where: { $0.exId == id }), let ex = store.exById(id) {
                     let lifted = dragging == id
+                    // While dragged, the row stays here invisible (its gesture keeps running) and marks the gap the
+                    // others move around; what you see is the copy on top, under your finger.
                     row(ex, it)
-                        .background { if lifted { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.card) } }
                         .overlay(alignment: .top) {
                             if i > 0 && !lifted && ids[i - 1] != dragging { Divider().padding(.leading, 92) }
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[id] = $0 }
-                        .scaleEffect(lifted ? 1.03 : 1)
-                        .shadow(color: .black.opacity(lifted ? 0.18 : 0), radius: lifted ? 16 : 0, y: lifted ? 8 : 0)
-                        .offset(y: lifted ? drag.offset : 0)
-                        .zIndex(lifted ? 1 : 0)
-                        .transaction { if lifted && dragging != nil { $0.animation = nil } }   // it stays under your finger
+                        .opacity(lifted ? 0 : 1)
                         .transition(AnyTransition.rowInOut)
                 }
             }
         }
-        .animation(Motion.soft, value: dragging)
+        .overlay(alignment: .top) { floating(items) }
         .card()
+    }
+
+    /// The row being dragged: exactly under the finger (2026-12-11, Lukas), the others make room for it.
+    @ViewBuilder private func floating(_ items: [WorkoutItem]) -> some View {
+        if let id = dragging, let it = items.first(where: { $0.exId == id }), let ex = store.exById(id) {
+            row(ex, it)
+                .frame(height: heights[id] ?? 64)          // its own height (the ≡ and trash would fill the whole card)
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                // like iOS lifting a row: it grows a little and its shadow fades in, and the reverse as it drops
+                .scaleEffect(raised && !Motion.reduced ? 1.03 : 1)
+                .shadow(color: .black.opacity(raised ? 0.2 : 0), radius: raised ? 16 : 0, y: raised ? 8 : 0)
+                .animation(Motion.reduced ? .easeInOut(duration: 0.15) : .smooth(duration: 0.25), value: raised)
+                .offset(y: drag.y)
+                .allowsHitTesting(false)
+                .transaction { if !settling { $0.animation = nil } }   // under the finger; animated only as it settles
+                .transition(.identity)
+        }
     }
 
     private func row(_ ex: Exercise, _ it: WorkoutItem) -> some View {
@@ -257,16 +306,21 @@ struct DayExerciseList: View {
     private func pickUp(_ id: String) {
         Haptics.lift()
         armed = nil
-        drag = Reorder(id: id, order: store.dayOf(k).items.filter { $0.w == g }.map(\.exId))
+        settling = false
+        drag = Reorder(id: id, order: store.dayOf(k).items.filter { $0.w == g }.map(\.exId), heights: heights)
         store.reordering = true
-        withAnimation(Motion.pop) { dragging = id }
+        raised = false
+        var t = Transaction(); t.disablesAnimations = true     // the copy appears exactly over the row…
+        withTransaction(t) { dragging = id }
+        DispatchQueue.main.async { if dragging == id && !settling { raised = true } }   // …then lifts
     }
 
     private func move(_ t: CGFloat) {
         var d = drag
         let swaps = d.move(to: t, heights: heights)
         if swaps > 0 {
-            withAnimation(Motion.soft) { drag = d }
+            // the rows you pass make room (the copy under the finger isn't animated, see `floating`)
+            withAnimation(Motion.reduced ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.9)) { drag = d }
             for _ in 0..<swaps { Haptics.select() }   // a tick for each row it passes
         } else {
             drag = d
@@ -278,36 +332,60 @@ struct DayExerciseList: View {
         Haptics.drop()
         droppedAt = Date()
         store.reorderExercises(in: k, group: g, drag.order)
-        withAnimation(Motion.soft) { drag.offset = 0; dragging = nil }
+        // the copy settles into its place, then the row itself shows again
+        let settle = drag.slotY(heights)
+        settling = true
+        // glides into place while it lowers; the row takes over only once the copy has fully stopped (a spring's
+        // "logically complete" comes while it's still moving, which made the hand-over jump)
+        withAnimation(Motion.reduced ? .easeInOut(duration: 0.15) : .smooth(duration: 0.3), completionCriteria: .removed) {
+            drag.y = settle; raised = false
+        } completion: {
+            guard settling else { return }                      // picked up again meanwhile
+            var t = Transaction(); t.disablesAnimations = true   // the row takes over from the copy without a fade
+            withTransaction(t) { dragging = nil; settling = false; raised = false }
+        }
         store.reordering = false
     }
 }
 
-/// The maths of dragging a row: where it is relative to its slot, and when it passes a neighbour (swap).
+/// The maths of dragging a row: where the lifted row is (it follows the finger exactly) and which place in the
+/// workout it takes (it passes a neighbour once its top is beyond that neighbour's middle).
 struct Reorder: Equatable {
     var id = ""
     var order: [String] = []
-    var offset: CGFloat = 0      // the dragged row, relative to its current slot
-    var shift: CGFloat = 0       // how far its slot has moved since it was picked up
+    var start: CGFloat = 0       // the row's top when it was picked up (in the workout's card)
+    var y: CGFloat = 0           // its top now
+
+    init() {}
+    init(id: String, order: [String], heights: [String: CGFloat]) {
+        self.id = id; self.order = order
+        start = order.prefix { $0 != id }.reduce(0) { $0 + (heights[$1] ?? 64) }
+        y = start
+    }
+
+    /// The top of the row's place in the current order
+    func slotY(_ heights: [String: CGFloat]) -> CGFloat {
+        order.prefix { $0 != id }.reduce(0) { $0 + (heights[$1] ?? 64) }
+    }
 
     /// The finger has moved `t` since pick-up. Returns how many rows it passed.
     mutating func move(to t: CGFloat, heights: [String: CGFloat]) -> Int {
-        guard var i = order.firstIndex(of: id) else { return 0 }
-        var swaps = 0
-        offset = t - shift
-        // Passing the middle of the next/previous row swaps them
-        while offset > 0, i + 1 < order.count, offset > (heights[order[i + 1]] ?? 64) / 2 {
-            let h = heights[order[i + 1]] ?? 64
-            order.swapAt(i, i + 1); shift += h; offset -= h; i += 1; swaps += 1
+        guard let old = order.firstIndex(of: id) else { return 0 }
+        let h = heights[id] ?? 64
+        let total = order.reduce(0) { $0 + (heights[$1] ?? 64) }
+        // under the finger, but not past the workout's first and last place
+        y = min(max(start + t, 0), max(0, total - h))
+        let others = order.filter { $0 != id }
+        var top: CGFloat = 0, k = 0
+        for o in others {
+            let oh = heights[o] ?? 64
+            if top + oh / 2 < y { k += 1 }
+            top += oh
         }
-        while offset < 0, i > 0, -offset > (heights[order[i - 1]] ?? 64) / 2 {
-            let h = heights[order[i - 1]] ?? 64
-            order.swapAt(i, i - 1); shift -= h; offset += h; i -= 1; swaps += 1
-        }
-        // It stops at the workout's first and last place, however far the finger goes
-        if i == 0 && offset < 0 { offset = 0 }
-        if i == order.count - 1 && offset > 0 { offset = 0 }
-        return swaps
+        var next = others
+        next.insert(id, at: k)
+        order = next
+        return abs(k - old)
     }
 }
 

@@ -27,8 +27,8 @@ struct LogView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.pageId) { i, _ in
-                        LogPage(day: day, idx: i, openedAt: openedAt, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, goTo: { exId in
-                            if let j = items.firstIndex(where: { $0.exId == exId && $0.w == otherGroup }) { Motion.run(Motion.screen) { pos = j } }
+                        LogPage(day: day, idx: i, openedAt: openedAt, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, goTo: { exId, g in
+                            if let j = items.firstIndex(where: { $0.exId == exId && $0.w == g }) { Motion.run(Motion.screen) { pos = j } }
                         })
                             .containerRelativeFrame(.horizontal)
                             .id(i)
@@ -200,9 +200,10 @@ struct LogPage: View {
     var openedAt = Date.distantPast
     var onFinish: (String) -> Void          // finish this page's workout
     var openPopUp: (LogPopUp) -> Void       // note / link video, drawn by the exercise screen (see PopUpHost)
-    var goTo: (String) -> Void
+    var goTo: (String, String) -> Void      // an exercise just added (and its workout)
     @State private var frames = RowFrames()
     @State private var showAdd = false
+    @State private var swapping = false
     @State private var history = false
 
     var body: some View {
@@ -220,12 +221,26 @@ struct LogPage: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.viewport = $0 }
             }
             .sheet(isPresented: $history) { ExerciseDetail(exId: m.ex.id, mode: .history).presentationDragIndicator(.visible) }
-            .sheet(isPresented: $showAdd) { AddSheet(day: day, exercisesOnly: true) { exId in
-                if let exId { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { goTo(exId) } }
+            // added from the last page: it goes in that page's workout (2026-12-11, Lukas)
+            .sheet(isPresented: $showAdd) { AddSheet(day: day, exercisesOnly: true, group: m.g) { exId in
+                if let exId { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { goTo(exId, m.g) } }
             } }
+            .sheet(isPresented: $swapping) { AddSheet(day: day, exercisesOnly: true, group: m.g, swapping: m.ex.id) }
         } else {
             Color.bg
         }
+    }
+
+    /// Swap this exercise for another, on this day only (while nothing is logged for it)
+    private func swapButton(_ m: LogModel) -> some View {
+        Button { store.padClose(); swapping = true } label: { Label("Swap", systemImage: "arrow.left.arrow.right") }
+            .font(.system(size: 15, weight: .medium)).foregroundStyle(Color.tint)
+            .buttonStyle(PressStyle())
+            .disabled(!m.today.isEmpty)
+            .opacity(m.today.isEmpty ? 1 : 0.35)
+            .animation(Motion.soft, value: m.today.isEmpty)
+            .accessibilityLabel("Swap \(m.ex.name) for another exercise")
+            .accessibilityHint(m.today.isEmpty ? "" : "Not while sets are logged")
     }
 
     private func linkVideoButton(_ m: LogModel) -> some View {
@@ -284,12 +299,16 @@ struct LogPage: View {
                 .clippedCard()
                 .padding(.top, -4).padding(.bottom, 10)
                 .accessibilityLabel("Note: \(note). Tap to edit")
-                linkVideoButton(m)
-                    .padding(.horizontal, 6).padding(.bottom, 16)
+                HStack(spacing: 22) {
+                    linkVideoButton(m)
+                    swapButton(m)
+                }
+                .padding(.horizontal, 6).padding(.bottom, 16)
             } else {
                 HStack(spacing: 22) {
                     Button { store.padClose(); openPopUp(.note(m.ex.id)) } label: { Label("Add a note", systemImage: "pencil") }
                     linkVideoButton(m)
+                    swapButton(m)
                 }
                 .font(.system(size: 15, weight: .medium)).foregroundStyle(Color.tint)
                 .buttonStyle(PressStyle())

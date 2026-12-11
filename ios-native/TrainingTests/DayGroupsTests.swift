@@ -141,4 +141,66 @@ final class DayGroupsTests: XCTestCase {
         XCTAssertEqual(s.planDayFor("2026-11-13")?.workout?.id, "pull")
         XCTAssertEqual(s.planDayFor("2026-11-15")?.workout?.id, "push")
     }
+
+    // MARK: Adding into a workout, swapping, deleting a workout (2026-12-11, Lukas)
+
+    func testAddingFromTheExerciseScreenGoesInThatWorkout() {
+        let s = store(plan: true)                                       // today is Push, from the plan
+        s.addExercise("curl", to: k, group: "push")
+        XCTAssertEqual(s.groups(k).map(\.name), ["Push"])
+        XCTAssertEqual(s.dayOf(k).items.map(\.exId), ["bench", "squat", "curl"])
+        XCTAssertEqual(s.dayOf(k).items.last?.sets, s.data.settings.defaultSets)
+        s.addExercise("curl", to: k)                                    // from Today: Other exercises
+        XCTAssertEqual(s.groups(k).map(\.name), ["Push", "Other exercises"])
+        s.addExercise("row", to: k, group: "legs")                      // a workout that isn't on the day
+        XCTAssertEqual(s.dayOf(k).items.last { $0.exId == "row" }?.w, otherGroup)
+        XCTAssertEqual(s.dayLabel(k), "Push · PL, day 1 of 4", "still the plan's day")
+    }
+
+    func testSwapKeepsThePlaceAndTheSets() {
+        let s = store()
+        s.addWorkout("push", to: k)
+        s.swapExercise("bench", for: "row", group: "push", on: k)
+        XCTAssertEqual(s.dayOf(k).items.map(\.exId), ["row", "squat"])
+        XCTAssertEqual(s.dayOf(k).items.map(\.sets), [3, 2])
+        XCTAssertEqual(s.dayOf(k).items.map(\.w), ["push", "push"])
+        XCTAssertEqual(s.woById("push")?.items.map(\.exId), ["bench", "squat"], "the saved workout stays")
+        s.swapExercise("row", for: "squat", group: "push", on: k)       // already in the workout
+        XCTAssertEqual(s.dayOf(k).items.map(\.exId), ["row", "squat"])
+        s.drafts["squat|\(k)|push"] = [0: Draft(w: "100", r: "5")]
+        s.toggle(k, 1, 0)
+        XCTAssertFalse(s.canSwap("squat", group: "push", on: k), "not once a set is logged")
+        s.swapExercise("squat", for: "curl", group: "push", on: k)
+        XCTAssertEqual(s.dayOf(k).items.map(\.exId), ["row", "squat"])
+    }
+
+    func testSwappingOnAPlannedDayKeepsThePlan() {
+        let s = store(plan: true)
+        s.swapExercise("bench", for: "curl", group: "push", on: k)
+        XCTAssertEqual(s.dayOf(k).items.map(\.exId), ["curl", "squat"])
+        XCTAssertEqual(s.dayLabel(k), "Push · PL, day 1 of 4")
+        XCTAssertEqual(s.planDayFor("2026-11-13")?.workout?.id, "pull")
+    }
+
+    func testDeletingAWorkoutTakesItsSetsAndLeavesTheRest() {
+        let s = store()
+        s.addWorkout("push", to: k); s.addWorkout("legs", to: k); s.addExercise("curl", to: k)
+        s.drafts["squat|\(k)|legs"] = [0: Draft(w: "100", r: "5")]
+        s.toggle(k, s.dayOf(k).items.firstIndex { $0.w == "legs" }!, 0)
+        s.drafts["squat|\(k)|push"] = [0: Draft(w: "60", r: "8")]
+        s.toggle(k, s.dayOf(k).items.firstIndex { $0.exId == "squat" && $0.w == "push" }!, 0)
+        s.removeGroup("legs", from: k)
+        XCTAssertEqual(s.groups(k).map(\.name), ["Push", "Other exercises"])
+        XCTAssertEqual(s.setsOf("squat", k).map(\.weight), [60], "Push's squat set stays")
+        s.removeGroup(otherGroup, from: k)
+        XCTAssertEqual(s.groups(k).map(\.name), ["Push"])
+    }
+
+    func testDeletingAPlannedWorkoutSkipsTheDay() {
+        let s = store(plan: true)
+        s.removeGroup("push", from: k)
+        XCTAssertEqual(s.dayLabel(k), "Rest day · PL, day 1 of 4")
+        XCTAssertEqual(s.planDayFor("2026-11-13")?.workout?.id, "pull")
+        XCTAssertEqual(s.planDayFor("2026-11-15")?.workout?.id, "push")
+    }
 }

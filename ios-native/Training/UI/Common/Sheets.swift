@@ -202,20 +202,26 @@ struct FinishSheet: View {
     }
 }
 
-/// Add an exercise or a whole workout to the day.
+/// Add an exercise or a whole workout to the day; or (`swapping`) pick the exercise that replaces one.
 struct AddSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let day: String
     var exercisesOnly = false
+    var group = otherGroup                       // where an exercise goes: Other exercises, or a workout on the day
+    var swapping: String? = nil                  // the exercise being swapped out
     var onAdded: (String?) -> Void = { _ in }    // the exercise added (nil for a workout)
     @State private var mode = 0
     @State private var query = ""
     @State private var browsing = false
     @State private var creating = false
 
+    private func put(_ exId: String) {
+        if let old = swapping { Motion.run { store.swapExercise(old, for: exId, group: group, on: day) } }
+        else { Motion.run { store.addExercise(exId, to: day, group: group) } }
+    }
     private func add(_ exId: String) {
-        Motion.run { store.addExercise(exId, to: day) }
+        put(exId)
         dismiss(); onAdded(exId)
     }
 
@@ -247,7 +253,7 @@ struct AddSheet: View {
                         .disabled(onDay.contains(w.id))
                     }
                 } else {
-                    let have = Set(store.dayOf(day).items.filter { $0.w == otherGroup }.map(\.exId))
+                    let have = Set(store.dayOf(day).items.filter { $0.w == group }.map(\.exId))
                     let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
                     Section {
                         Button { browsing = true } label: { Label("Browse exercise database", systemImage: "plus.circle.fill") }
@@ -263,7 +269,7 @@ struct AddSheet: View {
                                     HStack {
                                         Text(ex.name).foregroundStyle(have.contains(ex.id) ? Color.label2 : Color.primary)
                                         Spacer()
-                                        if have.contains(ex.id) { Text("Added").foregroundStyle(Color.label3) }
+                                        if have.contains(ex.id) { Text(ex.id == swapping ? "Current" : swapping != nil ? "In workout" : "Added").foregroundStyle(Color.label3) }
                                     }
                                 }
                                 .disabled(have.contains(ex.id))
@@ -280,7 +286,7 @@ struct AddSheet: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: mode == 0 && !exercisesOnly && !store.data.workouts.isEmpty ? "Search workouts" : "Search exercises")
-            .navigationTitle(exercisesOnly ? "Add exercise" : "Add")
+            .navigationTitle(swapping != nil ? "Swap exercise" : exercisesOnly ? "Add exercise" : "Add")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -298,7 +304,7 @@ struct AddSheet: View {
         .sheetColors()   // half height: the pop-up shade keeps its edge visible over the dimmed page
         .presentationDetents([.medium, .large])
         .sheet(isPresented: $browsing) {
-            LibraryView(mode: .day(day), query: query) { id in dismiss(); onAdded(id) }
+            LibraryView(mode: .day(day, group), query: query, choose: { put($0) }) { id in dismiss(); onAdded(id) }
         }
         .sheet(isPresented: $creating) {
             ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespacesAndNewlines))) { id in add(id) }

@@ -1,21 +1,48 @@
-# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using the PR chips
+# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using Swap / Delete workout
 
-Updated 2026-11-30; small update 2026-12-01: commit `5084984` (made from a web session at Lukas's request) changed β's plan
-footnote to "tap Move on the workout" and made `Clean.backup` keep β's extras (`w`, `v`, `moved`, `away`, `sessions`;
-`Clean.backupSet` / `backupDays`, same rules as app.js, new `SanitizeTests.testBackupKeepsBetaExtras`, all 73 tests pass).
-It reaches his phone on the next ▶ in Xcode or auto-renew. **Everything is committed and pushed** (`main` = `origin/main`). Since the last handoff: PRs per set +
-rows keep last week's values (section right below), the row divider goes behind the PR chip, and **auto-renew** (the Mac
-re-signs and installs β on his iPhone every few days by itself; "Where things stand"). His phone already runs the latest β
-(auto-renew installed `ce23a46` on 2026-11-29, good until Sun 6 Dec). **Next session, first thing:** ask Lukas how the PR
-chips feel on the phone (too many orange rows? the trophy?) and how the new look feels (ticking a set, a PR, opening an
-exercise, finishing). Expect small tweaks by feel ("too much", "too slow", a colour). Small UI changes are "just do them";
-verify each on the second Simulator in light + dark, record anything that moves and look at the frames, run the tests,
-commit. Ask before pushing unless he says otherwise. Still unasked from earlier: how the performance work and the
-2026-11-14 cleanup feel on the phone. **Read in this order:** `../CLAUDE.md` (how Lukas works), this file,
-`../docs/NATIVE-REBUILD.md` (the original plan and the data format), the "Fully native app" entries in
-`../docs/DECISIONS.md` (every choice and why), `README.md` here. The web app (`../app.js`) is the reference: when docs and
-code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` → "Performance (v0.26)"
-describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures) apply here.
+Updated 2026-12-11 (session below: add into a workout, Swap, Delete workout, dragging rows like Apple's lists). Committed on
+`main`, **not pushed** (ask first); auto-renew brings it to his phone within ~4 days, ▶ in Xcode right away. Lukas tried the
+drag on his phone and said it "feels right"; Swap / Delete workout / add-into-workout were checked on the Simulator only.
+**Next session, first thing:** ask how Swap, the workout trash next to Move and adding from the last page feel in real use.
+Still unasked from earlier: how the PR chips feel on the phone (too many orange rows? the trophy?). Small UI changes are
+"just do them"; verify each on the second Simulator in light + dark, record anything that moves and look at the frames,
+run the tests, commit. Ask before pushing unless he says otherwise. **Read in this order:** `../CLAUDE.md` (how Lukas
+works), this file, `../docs/NATIVE-REBUILD.md` (the original plan and the data format), the "Fully native app" entries in
+`../docs/DECISIONS.md` (every choice and why), `README.md` here. The web app (`../app.js`) is the reference for shared
+rules: when docs and code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` →
+"Performance (v0.26)" describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures)
+apply here. (Earlier, 2026-12-01: commit `5084984` from a web session changed β's plan footnote to "tap Move on the
+workout" and made `Clean.backup` keep β's extras, `SanitizeTests.testBackupKeepsBetaExtras`.)
+
+## Swap, Delete workout, add into a workout, dragging like Apple (2026-12-11)
+Lukas asked for these as "bug fixes" and chose the placement himself (after rejecting three mocked-up options: a ⋯ menu,
+an Edit mode, always-visible row menus). Rules and why: DECISIONS → "Swap, Delete workout, add into a workout".
+- **Add into a workout:** `Store.addExercise(_:to:group:)` (Groups.swift). Today's "Add exercise / workout" still adds to
+  Other exercises; the exercise screen's last-page "Add exercise" passes the page's workout (`AddSheet(group:)`,
+  `LibraryView` mode `.day(k, g)`, which takes an optional `choose` closure so AddSheet does the adding or swapping).
+  A group that isn't a workout on that day falls back to Other.
+- **Swap** (LogView, next to Add a note / Link video, or next to Link video when there's a note): `AddSheet(swapping:)` →
+  `Store.swapExercise(_:for:group:on:)` replaces the item's `exId` in place (same sets, same `w`), day only. Greyed out
+  once a set is logged for it in that workout (`canSwap`); the picker shows "Current" / "In workout".
+- **Delete workout:** red trash next to Move in `WorkoutGroupView` (every group, Other exercises too). Nothing logged → one
+  tap; logged sets → first tap arms a red "Delete" (3 s), second deletes, like a row's trash. `Store.removeGroup(_:from:)`
+  = removing its exercises one by one (sets, session, pause, drafts, rest pill, fold state; an emptied planned day is
+  skipped via `clearEmptyDay(byUser: true)`).
+- **Dragging rows on Today (DayExerciseList):** the row you hold is a **floating copy** (`floating`) drawn over the card
+  at `drag.y` with no animation, so it's exactly under the finger; the real row stays in the list invisible (opacity 0:
+  its UIKit long press / ≡ drag must keep running, so it can't be replaced) and marks the gap the others spring around.
+  `Reorder` now keeps `start`/`y` (the copy's top) and puts the row before the first neighbour whose middle it hasn't
+  passed. Lift: the copy appears unanimated over the row, then (next run loop) `raised` grows it 1.03 with a shadow
+  (`.smooth(0.25)`); drop: it glides to `slotY` and lowers in one `.smooth(0.3)` animation with
+  `completionCriteria: .removed`, then the real row takes over in a no-animation transaction. **Don't use a spring's
+  default completion for hand-overs** ("logically complete" fires while it's still moving: that was the choppy drop).
+  The old version moved the real row and compensated with an offset; neighbours animating on a 0.42 s spring got
+  covered by a quick drag (Lukas's recording); making them faster made it "significantly worse".
+- Tests: 79 pass (`DayGroupsTests` +5 for add/swap/delete, `ReorderTests` rewritten for `y`/`slotY` + dragging up).
+- **The web app has none of this** (no Swap, no Delete workout, its last-page add goes to Other). The data format is
+  unchanged (`w` on items as before), so days edited in β read correctly on the web. Port it if Lukas asks.
+- Not done: auto-scroll when dragging near the screen edge (Apple does it; β never has). Only matters for a workout
+  taller than the screen.
 
 ## PRs per set + last week's values (2026-11-20 → 24, pushed 2026-11-30)
 Lukas asked for two things; both built, checked in the Simulator (light + dark) and covered by tests (72 pass).
@@ -160,7 +187,7 @@ Done (steps 0–4 of NATIVE-REBUILD §8, plus extras Lukas asked for):
   (arrow, open by default), each with **Move** (month calendar; only that workout moves, the rest of the plan stays on its
   dates) and its **own timer and Finish** ("Finish Pull", then "Finished in 42 min" + "Workout summary"). Single exercises
   go in "Other exercises". The same exercise can be in two workouts with separate sets. Rings, progress bar, Add exercise /
-  workout, drag to reorder within a workout (≡ or press-and-hold; stops at the workout's edge), red trash.
+  workout, drag to reorder within a workout (≡ or press-and-hold; stops at the workout's edge; a floating copy follows the finger, see 2026-12-11), red trash.
   Removed at Lukas's request: Can't make it today / Move back a day / Undo move / Do X today / Do it today.
   Code: `Model/Groups.swift`, `Model/Sessions.swift`, `UI/Today/` (DayExerciseList has WorkoutGroupView + LongPressDrag).
 - **Exercise screen** (sheet): Last time → History, note, instructions, set rows, ticking, own number pad, add/remove

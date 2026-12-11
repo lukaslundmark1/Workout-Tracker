@@ -78,22 +78,23 @@ final class ReorderTests: XCTestCase {
     let h: [String: CGFloat] = ["a": 66, "b": 66, "c": 66, "d": 66]
 
     func testDraggingDownPastTwoRows() {
-        var r = Reorder(id: "a", order: ["a", "b", "c", "d"])
+        var r = Reorder(id: "a", order: ["a", "b", "c", "d"], heights: h)
         XCTAssertEqual(r.move(to: 5, heights: h), 0)
         XCTAssertEqual(r.move(to: 55, heights: h), 1)          // past the middle of b
         XCTAssertEqual(r.order, ["b", "a", "c", "d"])
         XCTAssertEqual(r.move(to: 105, heights: h), 1)         // past the middle of c
         XCTAssertEqual(r.order, ["b", "c", "a", "d"])
-        XCTAssertEqual(r.offset, 105 - 132, accuracy: 0.01)    // still under the finger
+        XCTAssertEqual(r.y, 105, accuracy: 0.01)               // exactly under the finger
+        XCTAssertEqual(r.slotY(h), 132, accuracy: 0.01)        // its place, where it settles when let go
         XCTAssertEqual(r.move(to: 147, heights: h), 0)
     }
     func testOneBigJumpAndBackUp() {
-        var r = Reorder(id: "a", order: ["a", "b", "c", "d"])
+        var r = Reorder(id: "a", order: ["a", "b", "c", "d"], heights: h)
         XCTAssertEqual(r.move(to: 250, heights: h), 3)
         XCTAssertEqual(r.order, ["b", "c", "d", "a"])
         XCTAssertEqual(r.move(to: 0, heights: h), 3)
         XCTAssertEqual(r.order, ["a", "b", "c", "d"])
-        XCTAssertEqual(r.offset, 0, accuracy: 0.01)
+        XCTAssertEqual(r.y, 0, accuracy: 0.01)
     }
     func testStoreKeepsTheNewOrder() {
         var d = AppData(); var day = Day()
@@ -126,11 +127,21 @@ final class ReorderTests: XCTestCase {
     }
 
     func testDraggingStopsAtTheWorkoutsEdge() {
-        var r = Reorder(id: "a", order: ["a", "b"])
-        _ = r.move(to: -200, heights: ["a": 60, "b": 60])
-        XCTAssertEqual(r.offset, 0, "can't go above the first place")
-        _ = r.move(to: 400, heights: ["a": 60, "b": 60])
+        let hh: [String: CGFloat] = ["a": 60, "b": 60]
+        var r = Reorder(id: "a", order: ["a", "b"], heights: hh)
+        _ = r.move(to: -200, heights: hh)
+        XCTAssertEqual(r.y, 0, "can't go above the first place")
+        _ = r.move(to: 400, heights: hh)
         XCTAssertEqual(r.order, ["b", "a"])
-        XCTAssertEqual(r.offset, 0, "can't go below the last place")
+        XCTAssertEqual(r.y, 60, "can't go below the last place")
+    }
+
+    func testDraggingUpFromTheMiddle() {
+        var r = Reorder(id: "c", order: ["a", "b", "c", "d"], heights: h)
+        XCTAssertEqual(r.y, 132)
+        XCTAssertEqual(r.move(to: -30, heights: h), 0)         // not yet past b's middle
+        XCTAssertEqual(r.move(to: -40, heights: h), 1)
+        XCTAssertEqual(r.order, ["a", "c", "b", "d"])
+        XCTAssertEqual(r.y, 92, accuracy: 0.01)
     }
 }

@@ -93,14 +93,34 @@ extension Store {
 
     // MARK: Adding and removing
 
-    /// A single exercise goes in Other exercises
-    func addExercise(_ exId: String, to k: String) {
+    /// A single exercise goes in Other exercises (from Today), or at the end of a workout that's on the day (from the
+    /// last page of the exercise screen, 2026-12-11, Lukas).
+    func addExercise(_ exId: String, to k: String, group g: String = otherGroup) {
         ensureDay(k)
-        guard !data.days[k]!.items.contains(where: { $0.exId == exId && $0.w == otherGroup }) else { return }
+        let g = g == otherGroup || data.days[k]!.workouts.contains(where: { $0.id == g }) ? g : otherGroup
+        guard !data.days[k]!.items.contains(where: { $0.exId == exId && $0.w == g }) else { return }
         var d = data.days[k]!
-        d.items.append(WorkoutItem(exId: exId, sets: data.settings.defaultSets, w: otherGroup))
+        d.items.append(WorkoutItem(exId: exId, sets: data.settings.defaultSets, w: g))
         data.days[k] = normalized(d)
         Haptics.impact()
+    }
+
+    /// Swap an exercise for another on this day only, in the same place with the same number of sets
+    /// (2026-12-11, Lukas). Only while nothing is logged for it in that workout; the saved workout doesn't change.
+    func canSwap(_ exId: String, group g: String, on k: String) -> Bool {
+        dayOf(k).items.contains { $0.exId == exId && $0.w == g } && setsOf(exId, k, g).isEmpty
+    }
+    func swapExercise(_ exId: String, for new: String, group g: String, on k: String) {
+        guard new != exId, exById(new) != nil, canSwap(exId, group: g, on: k),
+              !dayOf(k).items.contains(where: { $0.exId == new && $0.w == g }) else { return }
+        ensureDay(k)
+        var d = data.days[k]!
+        guard let i = d.items.firstIndex(where: { $0.exId == exId && $0.w == g }) else { return }
+        d.items[i].exId = new
+        data.days[k] = d
+        drafts[exId + "|" + k + "|" + g] = nil
+        if let p = pad, p.exId == exId, p.g == g, p.day == k { pad = nil }
+        Haptics.success()
     }
     /// A workout becomes its own group (once per day)
     func addWorkout(_ wId: String, to k: String) {
@@ -137,6 +157,31 @@ extension Store {
         data = d
         drafts[exId + "|" + k + "|" + g] = nil
         if let r = rest, r.date == k, r.exId == exId, setsOf(exId, k).isEmpty { rest = nil }
+        if data.days[k]!.items.isEmpty { clearEmptyDay(k, byUser: true) }
+    }
+
+    /// Take a whole workout (or Other exercises) off a day, with any sets logged in it (2026-12-11, Lukas). The same as
+    /// removing its exercises one by one: an emptied planned day is skipped, nothing else in the plan moves.
+    func removeGroup(_ g: String, from k: String) {
+        guard dayOf(k).items.contains(where: { $0.w == g }) else { return }
+        ensureDay(k)
+        Haptics.impact()
+        if let p = pad, p.g == g, p.day == k { pad = nil }
+        let gone = Set(groupSets(k, g).map(\.id))
+        var d = data
+        var day = d.days[k]!
+        let exIds = day.items.filter { $0.w == g }.map(\.exId)
+        day.items.removeAll { $0.w == g }
+        if g != otherGroup { day.workouts.removeAll { $0.id == g } }
+        if var ss = day.sessions, ss[g] != nil {
+            ss[g] = nil; day.sessions = ss.isEmpty ? nil : ss; day.session = Store.span(ss); clearPause(k, g)
+        }
+        d.days[k] = day
+        if !gone.isEmpty { d.sets = d.sets.filter { !gone.contains($0.id) } }
+        data = d
+        for ex in exIds { drafts[ex + "|" + k + "|" + g] = nil }
+        if let r = rest, r.date == k, exIds.contains(r.exId), setsOf(r.exId, k).isEmpty { rest = nil }
+        if collapsed.contains(k + "|" + g) { collapsed.remove(k + "|" + g) }
         if data.days[k]!.items.isEmpty { clearEmptyDay(k, byUser: true) }
     }
 

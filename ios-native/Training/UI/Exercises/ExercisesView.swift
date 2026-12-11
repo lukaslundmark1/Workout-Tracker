@@ -94,11 +94,12 @@ struct LibRow: View {
 /// The exercise database: search, muscle group and equipment filters, Create your own.
 /// mode .list adds to your exercises; .day adds it to the day and hands it back.
 struct LibraryView: View {
-    enum Mode { case list, day(String) }
+    enum Mode { case list, day(String, String) }   // day: the day and the group an exercise goes in
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
     @State var query: String
+    var choose: ((String) -> Void)? = nil           // day mode: does the adding (or swapping) instead of the default
     var picked: (String) -> Void
     @State private var muscle = ""
     @State private var equip = ""
@@ -121,7 +122,7 @@ struct LibraryView: View {
                     ForEach(list) { x in
                         LibRow(x: x, state: rowState(x)) {
                             let id = store.addFromLib(x)
-                            if case .day(let k) = mode { store.addExercise(id, to: k); dismiss(); picked(id) }
+                            if case .day(let k, let g) = mode { if let choose { choose(id) } else { store.addExercise(id, to: k, group: g) }; dismiss(); picked(id) }
                         }
                     }
                 } footer: {
@@ -141,7 +142,7 @@ struct LibraryView: View {
             .animation(Motion.soft, value: list.map(\.id))
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search exercises")
             .navigationTitle("Exercise database")
-            .navigationSubtitle({ if case .day(let k) = mode { return "Adding to \(Fmt.long(k))" } else { return "" } }())
+            .navigationSubtitle({ if case .day(let k, _) = mode { return "Adding to \(Fmt.long(k))" } else { return "" } }())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -152,7 +153,7 @@ struct LibraryView: View {
         .pageColors()
         .sheet(isPresented: $creating) {
             ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespaces), muscle: muscle, equip: equip)) { id in
-                if case .day(let k) = mode { store.addExercise(id, to: k) }
+                if case .day(let k, let g) = mode { if let choose { choose(id) } else { store.addExercise(id, to: k, group: g) } }
                 dismiss(); picked(id)
             }
         }
@@ -160,7 +161,7 @@ struct LibraryView: View {
 
     private func rowState(_ x: LibEntry) -> LibRow.State {
         guard let mine = store.mineFor(x) else { return .add }
-        if case .day(let k) = mode { return store.dayOf(k).items.contains { $0.exId == mine.id && $0.w == otherGroup } ? .added : .add }
+        if case .day(let k, let g) = mode { return store.dayOf(k).items.contains { $0.exId == mine.id && $0.w == g } ? .added : .add }
         return .inList
     }
 }
