@@ -1,9 +1,11 @@
 # Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using Swap / Delete workout and the smoother fold
 
-Updated 2026-12-11 (session below: add into a workout, Swap, Delete workout, dragging rows like Apple's lists). Committed on
-`main`, **not pushed** (ask first); auto-renew brings it to his phone within ~4 days, ▶ in Xcode right away. Lukas tried the
-drag on his phone and said it "feels right"; Swap / Delete workout / add-into-workout were checked on the Simulator only.
-**Next session, first thing:** ask how Swap, the workout trash next to Move and adding from the last page feel in real use.
+Updated 2026-12-11 (sessions below: add into a workout, Swap, Delete workout, dragging rows like Apple's lists; then the
+smoother fold). **Everything is committed and pushed** (`f9b2924`, Lukas said push); auto-renew brings it to his phone
+within ~4 days, ▶ in Xcode right away. Lukas tried the drag on his phone ("feels right") and said Swap and Delete workout
+"feel good so far". The fold fix was checked on the Simulator only.
+**Next session, first thing:** ask how folding a workout while scrolled down feels on his phone, and how adding from the
+exercise screen's last page feels in real use. He hasn't tried the web app since v0.35 and said to leave it for now.
 Still unasked from earlier: how the PR chips feel on the phone (too many orange rows? the trophy?). Small UI changes are
 "just do them"; verify each on the second Simulator in light + dark, record anything that moves and look at the frames,
 run the tests, commit. Ask before pushing unless he says otherwise. **Read in this order:** `../CLAUDE.md` (how Lukas
