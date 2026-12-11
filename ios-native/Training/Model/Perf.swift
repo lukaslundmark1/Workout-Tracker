@@ -37,6 +37,9 @@ final class HitchMonitor: NSObject {
     private var frames = 0, hitches = 0
     private var hitchMs = 0.0, worst = 0.0
     private var burstStart: CFTimeInterval = 0
+    /// Running totals since start (the benchmark reads them before and after each step)
+    private(set) var totalFrames = 0, totalHitches = 0
+    private(set) var totalLost = 0.0
 
     func start() {
         guard Perf.logging, link == nil else { return }
@@ -51,11 +54,12 @@ final class HitchMonitor: NSObject {
         defer { last = now }
         guard last > 0, frame > 0 else { return }
         let gap = now - last
-        frames += 1
+        frames += 1; totalFrames += 1
         if burstStart == 0 { burstStart = now }
         if gap > frame * 1.5 {
             let lost = (gap - frame) * 1000
             hitches += 1; hitchMs += lost; worst = max(worst, lost)
+            totalHitches += 1; totalLost += lost
             if lost > 40 { Perf.log.log("hitch \(String(format: "%.0f", lost), privacy: .public) ms") }
         }
         // once a second: a summary, if anything was dropped

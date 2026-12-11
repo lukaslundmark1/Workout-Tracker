@@ -47,6 +47,7 @@ struct ExercisesView: View {
             .navigationTitle("Exercises")
         }
         .sheet(item: $openEx) { e in ExerciseDetail(exId: e.id, mode: .detail).presentationDragIndicator(.visible) }
+        .onReceive(NotificationCenter.default.publisher(for: PerfScript.note)) { n in if case .detail(let id) = (n.object as? PerfCmd)?.kind { openEx = id.map { Ident(id: $0) } } }
         .sheet(isPresented: $browsing) {
             LibraryView(mode: .list, query: query) { id in
                 // a new exercise of your own opens right away

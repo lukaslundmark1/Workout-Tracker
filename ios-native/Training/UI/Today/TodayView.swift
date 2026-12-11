@@ -26,6 +26,7 @@ struct TodayView: View {
     @State private var finishFor: GroupKey?
     @State private var moveFor: MoveRoute?
     @State private var showCalendar = false
+    @State private var perfEmpty = false          // the benchmark's control: an empty sheet
 
     private var firstDay: Int { store.data.settings.weekStart }
     private var baseWeek: String { Day0.weekStart(base, firstDay: firstDay) }
@@ -79,6 +80,7 @@ struct TodayView: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(item: $moveFor) { r in MoveSheet(from: r.k, group: r.g) }
+        .sheet(isPresented: $perfEmpty) { Color.bg.ignoresSafeArea() }
         .sheet(isPresented: $showCalendar) {
             // opens on the selected day's month, or the shown week's when you've paged to another week
             CalendarSheet(start: (0...6).contains(Day0.between(shownWeek, store.selected)) ? store.selected : shownWeek) { k in
@@ -90,6 +92,15 @@ struct TodayView: View {
         // Stored copies of planned days that no longer match the plan are dropped (like every redraw in the web app;
         // after each change the store does it itself: Store.data)
         .onAppear { store.purgeStalePlanDays() }
+        .onReceive(NotificationCenter.default.publisher(for: PerfScript.note)) { n in
+            switch (n.object as? PerfCmd)?.kind {
+            case .open(let r): openLog = r
+            case .close: openLog = nil
+            case .calendar(let on): showCalendar = on
+            case .empty(let on): perfEmpty = on
+            default: break
+            }
+        }
     }
 
     private func sync(to k: String, animated: Bool) {

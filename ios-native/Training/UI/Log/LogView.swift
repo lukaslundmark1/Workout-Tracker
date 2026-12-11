@@ -72,6 +72,7 @@ struct LogView: View {
         }
         .onDisappear { store.padClose(); store.logDepth = max(0, store.logDepth - 1) }
         .onChange(of: items.count) { _, n in if n == 0 { dismiss() } else if let p = pos, p >= n { pos = n - 1 } }
+        .onReceive(NotificationCenter.default.publisher(for: PerfScript.note)) { n in if case .page(let i) = (n.object as? PerfCmd)?.kind { Motion.run(Motion.screen) { pos = i } } }
     }
 }
 

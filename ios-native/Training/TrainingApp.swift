@@ -11,6 +11,7 @@ struct TrainingApp: App {
         _store = State(initialValue: s)
         _cloud = State(initialValue: Cloud(store: s, enabled: !Perf.fixture))   // made-up test data never syncs
         HitchMonitor.shared.start()   // only with the -perfLog launch argument
+        PerfScript.start(s)           // only with -perfData and -perfScript
         if Perf.fixture && Perf.logging {   // what a sync push costs with this much data (sync itself is off with -perfData)
             var st = SyncState(); let c = HashCache()
             let first = Perf.measure("sync ops, first", over: 0) { SyncCore.ops(s.data, &st, now: 1, cache: c) }
