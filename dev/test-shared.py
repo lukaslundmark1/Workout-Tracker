@@ -56,6 +56,19 @@ JS = r"""(() => {
   m.drafts[2] = { w: '90', r: '3' };
   eq('suggest: typed wins', suggest(m, 2), { w: '90', r: '3' });
 
+  // testASkippedSetLastTimeKeepsItsPlace
+  store([set('a', '2026-11-01', 0, 80, 8), set('a', '2026-11-01', 2, 60, 12)], { '2026-11-04': { items: [{ exId: 'a', sets: 3 }], workouts: [] } });
+  eq('skipped set last time: set 3 → set 3', suggest(logModel('2026-11-04', 0), 2), { w: '60', r: '12' });
+  const skipNow = [set('a', '2026-11-04', 1, 62.5, 12), set('a', '2026-11-04', 2, 62.5, 12)];
+  data.sets.push(...skipNow);
+  prs = setPRs('a', '2026-11-04', skipNow);
+  eq('skipped set last time: no set 2 to beat', prs['a-2026-11-04-1'], undefined);
+  eq('skipped set last time: set 3 beats set 3', prs['a-2026-11-04-2'] && prs['a-2026-11-04-2'].chip, '+2.5 kg');
+
+  // testSummaryOfABodyweightExercise
+  const delta = (w, r, w0, r0) => { store([set('a', '2026-11-01', 0, w0, r0), set('a', '2026-11-04', 0, w, r)]); return summary('2026-11-04').exercises[0].delta; };
+  eq('bodyweight summary', [delta(0, 12, 0, 10), delta(0, 10, 0, 10), delta(0, 8, 0, 10), delta(10, 5, 0, 10), delta(0, 10, 10, 5)], [20, 0, -20, 100, -100]);
+
   // PRChipTests
   const c = (w, r) => ({ weight: w, reps: r });
   eq('chip +5 kg', chipText(c(60, 9), c(55, 10)), '+5 kg');
@@ -118,6 +131,22 @@ JS = r"""(() => {
   data.sets.push({ id: 'old', exId: 'squat', date: K, slot: 0, weight: 90, reps: 5, ts: 1 });
   eq('older set: first group with it', ids(gSets('squat', K, 'push')), ['old']);
   eq('older set: not the second', gSets('squat', K, 'legs').length, 0);
+
+  // testLastTimeIsOneWorkoutsSets
+  gstore();
+  const BEF = '2026-11-04', sq = (id, slot, w, r, g, ts) => ({ id, exId: 'squat', date: BEF, slot, weight: w, reps: r, ts, w: g });
+  addWorkout('push', BEF); addWorkout('legs', BEF);
+  data.sets = [sq('h0', 0, 100, 5, 'push', 0), sq('h1', 1, 100, 5, 'push', 1), sq('l0', 0, 60, 12, 'legs', 10), sq('l1', 1, 60, 12, 'legs', 11), sq('l2', 2, 60, 12, 'legs', 12)];
+  addWorkout('push', K); addWorkout('legs', K); addExercise('squat', K);
+  const sqModel = g => logModel(K, dayOf(K).items.findIndex(i => i.exId === 'squat' && i.w === g)), sug = (g, n) => Array.from({ length: n }, (_, i) => suggest(sqModel(g), i).w);
+  eq('last time: Legs suggests what Legs did', sug('legs', 3), ['60', '60', '60']);
+  eq('last time: Push suggests what Push did', sug('push', 2), ['100', '100']);
+  eq("last time: neither, the day's first workout with it", sug('', 2), ['100', '100']);
+  eq('last time: the line', sqModel('legs').prevSets.map(s => s.id), ['l0', 'l1', 'l2']);
+  const n1 = { id: 'n', exId: 'squat', date: K, slot: 1, weight: 62.5, reps: 12, ts: 100, w: 'legs' };
+  data.sets.push(n1);
+  const np1 = setPRs('squat', K, [n1]).n;
+  eq('last time: beats the same set of the same workout', np1 && [np1.chip, np1.beat.id], ['+2.5 kg', 'l1']);
 
   // testSingleExercisesGoInOtherAtTheBottom
   gstore();

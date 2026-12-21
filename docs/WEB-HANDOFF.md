@@ -35,6 +35,8 @@ His rules for this work:
   the β list (v0.35)"). Lukas chose menus like β for Settings.
 - **v0.35.1 is committed and live** (5084984, Lukas asked for it on 2026-12-01): importing a backup keeps β's extras in both
   apps, and β's plan footnote says Move (DECISIONS → "Backups keep β's extras; β's plan footnote").
+- **v0.35.2 (2026-12-21):** last time, suggestions and PR chips use one workout's sets and match by set number, and bodyweight
+  exercises get a real percentage in the summary, in both apps (DECISIONS → "Last time is one workout's sets").
 - The list below is done. What's left is only what the web can't do (next section).
 - **Not yet heard:** how v0.35 feels on his iPhone (the calendar opening, the row press, pulling the pad down, the action
   sheets, the Settings menus). Ask first thing.

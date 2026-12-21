@@ -864,6 +864,22 @@ function gSets(exId, k, g) {
   const d = dayOf(k);
   return all.filter(s => groupOf(s, d) === g);
 }
+// The sets "last time" means for an exercise in workout g on day k: one workout's sets from the last day it was logged,
+// that of the same workout if it's there, otherwise the day's first with it. (An exercise can be in two workouts on one
+// day, and each numbers its own sets from 1.)
+function lastTime(exId, k, g) {
+  const pk = prevDateOf(exId, k);
+  if (!pk) return NONE;
+  const all = setsOf(exId, pk);
+  if (all.every(s => s.w === all[0].w)) return all;   // one workout: the usual case
+  const same = gSets(exId, pk, g);
+  if (same.length) return same;
+  const first = dayOf(pk).items.find(i => i.exId === exId && gSets(exId, pk, i.w).length);
+  return first ? gSets(exId, pk, first.w) : all;
+}
+// Set number i (from 0) among one workout's sets, undefined if it was skipped. By its number, not its place in the list;
+// only old data without set numbers goes by place.
+const sameSet = (i, sets) => new Set(sets.map(s => s.slot)).size === sets.length ? sets.find(s => s.slot === i) : sets[i];
 // All sets logged in a group on a day
 function groupSets(k, g) { const d = dayOf(k); return setsOn(k).filter(s => groupOf(s, d) === g); }
 
@@ -1137,8 +1153,7 @@ function logModel(k, idx) {
   const n = Math.max(item.sets || 0, maxSlot + 1);
   const dkey = ex.id + '|' + k + '|' + g;
   const drafts = (state.drafts[dkey] = state.drafts[dkey] || {});
-  const prevK = prevDateOf(ex.id, k);
-  const prevSets = prevK ? setsOf(ex.id, prevK) : [];
+  const prevK = prevDateOf(ex.id, k), prevSets = lastTime(ex.id, k, g);
   return { k, day, item, g, ex, today, bySlot, n, dkey, drafts, prevK, prevSets, idx, total: day.items.length };
 }
 
@@ -1148,7 +1163,7 @@ function logModel(k, idx) {
 // only a row with nothing of its own copies the set above.)
 function suggest(m, i) {
   if (m.drafts[i]) return m.drafts[i];
-  const own = m.prevSets[i];
+  const own = sameSet(i, m.prevSets);
   if (own) return { w: W(own.weight), r: String(own.reps) };
   for (let j = i - 1; j >= 0; j--) if (m.bySlot[j]) return { w: W(m.bySlot[j].weight), r: String(m.bySlot[j].reps) };
   const p = m.prevSets[m.prevSets.length - 1];
@@ -1546,17 +1561,21 @@ function prChip(exId, k, src = data.sets) {
   return best ? chipText(pr.set, best) : 'PR';
 }
 // The PR sets among `sets` (one exercise on day k): { setId: { chip, best, beat } }
-function setPRs(exId, k, sets, src = data.sets) {
+function setPRs(exId, k, sets) {
   const out = {};
   if (!sets.length) return out;
-  const pk = prevDateOf(exId, k, src);
-  if (pk) {
-    const prev = setsOf(exId, pk, src);
-    for (const s of sets) if (s.slot >= 0 && s.slot < prev.length && beatsSet(s, prev[s.slot])) out[s.id] = { chip: chipText(s, prev[s.slot]), best: false, beat: prev[s.slot] };
+  if (prevDateOf(exId, k)) {
+    const d = dayOf(k), last = new Map();   // workout → its sets last time
+    for (const s of sets) {
+      const g = groupOf(s, d) ?? OTHER;
+      if (!last.has(g)) last.set(g, lastTime(exId, k, g));
+      const p = sameSet(s.slot, last.get(g));
+      if (p && beatsSet(s, p)) out[s.id] = { chip: chipText(s, p), best: false, beat: p };
+    }
   }
-  const pr = prFor(exId, k, src);
+  const pr = prFor(exId, k);
   if (pr && sets.some(s => s.id === pr.set.id)) {
-    const chip = prChip(exId, k, src);
+    const chip = prChip(exId, k);
     if (chip) out[pr.set.id] = { chip, best: true, beat: out[pr.set.id] ? out[pr.set.id].beat : null };
   }
   return out;
@@ -1615,6 +1634,14 @@ function renderRest() {
 }
 
 /* ================= Workout summary ================= */
+// The change of the best set's estimated 1RM, in %. Bodyweight sets are logged at 0 kg, where that is 0: they compare
+// their most reps, and going from no weight to some counts as +100%.
+function deltaPct(old, now) {
+  const most = f => [Math.max(...old.map(f)), Math.max(...now.map(f))];
+  let [a, b] = most(e1rm);
+  if (a <= 0) [a, b] = b > 0 ? [1, 2] : most(s => s.reps);
+  return a > 0 ? Math.round((b - a) / a * 100) : 0;
+}
 // A workout's summary (`g`), or the whole day's (no `g`). PRs and "last time" are per exercise, as everywhere (β's summary).
 function summary(k, g) {
   const d = dayOf(k), one = g !== undefined && g !== null;
@@ -1626,9 +1653,7 @@ function summary(k, g) {
   const mineOf = id => (one ? gSets(id, k, g) : setsOf(id, k));
   const exercises = exIds.map(id => {
     const mine = mineOf(id), best = mine.reduce((a, b) => (e1rm(b) > e1rm(a) ? b : a));
-    let delta = null;   // null = first time; otherwise % change of the best set's estimated 1RM
-    const pk = prevDateOf(id, k);
-    if (pk) { const pb = Math.max(...setsOf(id, pk).map(e1rm)); delta = Math.round(((e1rm(best) - pb) / pb) * 100); }
+    const pk = prevDateOf(id, k), delta = pk ? deltaPct(setsOf(id, pk), mine) : null;   // null = first time
     return { id, name: exById(id).name, sets: mine.length, best, delta };
   });
   // Per exercise: its best-ever set (trophy) and the sets that beat the same set last time
@@ -3061,7 +3086,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.35.1';
+const APP_VERSION = '0.35.2';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);

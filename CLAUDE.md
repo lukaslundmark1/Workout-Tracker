@@ -13,7 +13,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 
 - Repo: `lukaslundmark1/Workout-Tracker`, branch `main`. The web app's files are at the root. Pushing to `main` deploys it.
 - Live site (GitHub Pages): https://lukaslundmark1.github.io/Workout-Tracker/
-- Current version: **v0.35.1** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
+- Current version: **v0.35.2** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
 
 ## How Lukas works (important)
@@ -106,6 +106,7 @@ Active work since 2026-11-12. Start with `ios-native/HANDOFF.md` (where it stand
 - Tests: `xcodebuild test -project ios-native/Training.xcodeproj -scheme Training -destination 'platform=iOS Simulator,name=iPhone 17'`; one test: add `-only-testing:TrainingTests/<Class>/<method>`. Expected values for ported logic come from app.js itself (run it in node), not by hand.
 - **Lukas may be using the booted Simulator.** Use a second one (iPhone 17 `E641F2E5-E089-4733-A07E-CFB29E612F7F`), drive it with the iOS Simulator tool, and shut it down afterwards.
 - If builds fail with "There is no Info.plist found at …/SourcePackages/artifacts/…", macOS cleaned part of the build folder: `rm -rf "$TMPDIR/training-native-dd"` (Debug) or `rm -rf "$TMPDIR/training-native-ddr"` (Release), and build again.
+- **Sheets:** follow the rules at the top of `Training/UI/Common/SheetFlow.swift` (one movement, `onDismiss` instead of delays); `SheetRulesTests` enforces them.
 - Animations: record with `xcrun simctl io <UDID> recordVideo --codec=h264 --force out.mp4` (stop with `kill -INT`), then `swift ios-native/dev/frames.swift out.mp4 <existing dir> 20 4` and `swift ios-native/dev/montage.swift <dir> <first> <last> <step> <cropTop> out.png`, and look at the frames. Screenshots alone hide hitches.
 - Colours: sheets use iOS's own sheet colours in dark mode (#1c1c1e / #2c2c2e via `Color.bg` / `Color.card`); the main tabs stay black. Small pop-ups over the exercise screen are drawn by the page (`PopUpHost`), not sheets; views inside close with the `popUpClose` environment value, never `dismiss` (which would close the exercise screen). The why is in HANDOFF and DECISIONS.
 
