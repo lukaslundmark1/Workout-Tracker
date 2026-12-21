@@ -65,6 +65,14 @@ fi
 until_s=$(<"$UNTIL")
 if [[ "${1:-}" != --force ]] && (( until_s - now > RENEW_DAYS * 86400 )); then exit 0; fi
 
+# Only with the Mac unlocked and its screen on. launchd also starts this in the few seconds a sleeping Mac wakes by itself;
+# on 2026-12-17 xcodebuild then couldn't read the Apple ID from the keychain, and Xcode was signed out afterwards.
+in_use() {
+  [[ "$(ioreg -n Root -d1 -a | plutil -extract IOConsoleLocked raw -o - - 2>/dev/null)" == false ]] &&
+    pmset -g systemstate | grep -q Graphics
+}
+if [[ "${1:-}" != --force ]] && ! in_use; then exit 0; fi
+
 if ! xcrun devicectl list devices 2>/dev/null | grep "$DEVICE" | grep -q available; then
   log "phone not reachable (expires $(date -r $until_s '+%a %d %b %H:%M')), trying again later"
   (( until_s - now < 86400 )) && (( $(date +%H) == 18 )) && notify "Expires $(date -r $until_s '+%a %H:%M'). Open the Mac and keep the iPhone on the same Wi-Fi to renew it."
@@ -72,10 +80,11 @@ if ! xcrun devicectl list devices 2>/dev/null | grep "$DEVICE" | grep -q availab
 fi
 
 log "renewing (copy on the phone expires $(date -r $until_s '+%a %d %b %H:%M'))"
-# Apple only makes a new 7-day profile when Xcode has none: put aside any that isn't fresh (made in the last day)
+# Apple only makes a new 7-day profile when Xcode has none: put aside any that wouldn't give the phone at least a day more
+# than it has. One that does is used as it is (made by ▶, or by a renewal whose install failed); that needs no Apple ID.
 aside="$STATE/old-profiles"; mkdir -p "$aside"
 for f in "${(@f)$(app_profiles)}"; do
-  [[ -n $f ]] && e=$(expiry "$f") && (( e - now < 6 * 86400 )) && mv "$f" "$aside/"
+  [[ -n $f ]] && e=$(expiry "$f") && (( e < until_s + 86400 || e < now + 86400 )) && mv "$f" "$aside/"
 done
 
 # build the latest commit (not the working folder, which may be half-way through a change)
@@ -83,12 +92,14 @@ src="$STATE/src"; rm -rf "$src"; mkdir -p "$src"
 if ! git -C "$MIRROR" archive main ios-native | tar -x -C "$src"; then log "couldn't read the repo copy"; exit 1; fi
 commit=$(git -C "$MIRROR" log -1 --format='%h %s' main)
 dd="$STATE/build"
-if ! xcodebuild -project "$src/ios-native/Training.xcodeproj" -scheme Training -configuration Release \
+if ! caffeinate -i xcodebuild -project "$src/ios-native/Training.xcodeproj" -scheme Training -configuration Release \
      -destination 'generic/platform=iOS' -derivedDataPath "$dd" -allowProvisioningUpdates build >"$STATE/last-build.txt" 2>&1; then
   log "build failed, see last-build.txt: $(grep -m1 'error:' "$STATE/last-build.txt")"
   # nothing new was made: put the old profiles back so ▶ in Xcode keeps working as before
   [[ -z "$(app_profiles)" ]] && mv "$aside"/*.mobileprovision(N) "$PROFILES/" 2>/dev/null
-  (( until_s - now < 86400 )) && notify "Couldn't renew: the build failed. Ask Claude to look at last-build.txt."
+  why="the build failed. Ask Claude to look at last-build.txt."
+  grep -q 'error: No Accounts' "$STATE/last-build.txt" && why="Xcode is signed out. Sign in under Xcode, Settings, Accounts."
+  (( until_s - now < 86400 )) && notify "Couldn't renew: $why"
   exit 1
 fi
 app="$dd/Build/Products/Release-iphoneos/Training.app"

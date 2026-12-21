@@ -11,7 +11,7 @@ This project was built in claude.ai sessions up to v0.26 and moved to Claude Cod
 ## What this is
 A workout tracker and planner for **Lukas** (the owner), his girlfriend and friends, made to look and feel like a native Apple app. **Two apps, one set of data.** Since 2026-11-30 Lukas's main app is **Training β**, the fully native SwiftUI app in `ios-native/`; it is also the reference for how things look and work. This web app (browser and home-screen PWA) comes second: it should look, feel and behave as close to β as the web allows, and friends may use either one. Since v0.31 the old Capacitor shell (`native/`) is retired. Judge web changes on an iPhone in Safari first. Plain JavaScript with no framework and no npm dependencies for the app itself. The only build step is `build.py`. The backend is a free Firebase project.
 
-- Repo: `lukaslundmark1/Workout-Tracker`, branch `main`, every file at the root. Pushing to `main` deploys it.
+- Repo: `lukaslundmark1/Workout-Tracker`, branch `main`. The web app's files are at the root. Pushing to `main` deploys it.
 - Live site (GitHub Pages): https://lukaslundmark1.github.io/Workout-Tracker/
 - Current version: **v0.35.1** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
@@ -23,11 +23,11 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - He tests on his **iPhone in dark mode**: β from Xcode, the web app in Safari or from the home screen. After a push he fully closes and reopens it. Since v0.26 it may also reload itself a second or two after opening. He sends screenshots of problems.
 - **He rejects over-engineering.** Things removed at his request: plate calculator, keep-screen-on, countdown rest timer (replaced by a stopwatch that counts up), Exercises section on profiles, an end-of-workout page. Scheduling took three tries; the current design is the one he accepted. Don't bring removed things back.
 - He wants it to feel native, not "websitey". That's why the app has its own number pad (iOS adds a toolbar and AutoFill to web inputs), spring animations and haptics.
-- Commit messages: short summary line like `v0.27: <what>`, then bullet points.
+- Commit messages: a short summary line, then bullet points. Web releases: `v0.35: <what>`; β work: `native: <what>`; docs only: `docs: <what>`.
 
 ## Files
 - `index.html`: the page, all the CSS, and the Content-Security-Policy meta tag. **No inline `<script>` and no `onclick=""`**, because the CSP blocks them. All code lives in app.js.
-- `app.js`: all the code (~4,000 lines, one classic script). Rough order:
+- `app.js`: all the code (one classic script). Rough order:
   1. storage (sets are saved per month)
   2. dates (memoised formatters)
   3. helpers and the **set index `ix()`**
@@ -95,22 +95,21 @@ Before every push:
 Start the local servers in the same command as the tests if your shell kills background processes. Make sure no old server is still holding the port, or you'll be testing stale files.
 
 ## Letting Lukas try a change before it goes live
-The claude.ai sessions used a preview page; that doesn't exist here. Instead, serve the repo on this machine (`python3 -m http.server 8765 --bind 0.0.0.0`) and give him `http://<this computer's local IP>:8765` to open in Safari on his iPhone, on the same Wi-Fi. Sign-in won't work there, because only the github.io domain is authorised in Firebase, but everything else does. If he wants to test it as the installed web app, push and he reopens it.
+Serve the repo on this machine (`python3 -m http.server 8765 --bind 0.0.0.0`) and give him `http://<this computer's local IP>:8765` to open in Safari on his iPhone, on the same Wi-Fi. Sign-in won't work there, because only the github.io domain is authorised in Firebase, but everything else does. If he wants to test it as the installed web app, push and he reopens it.
 
 ## Making the web app match β (since 2026-11-30)
-Lukas asked for the web app to look, feel and behave as close to β as possible, in small releases he tries locally first. The difference list, the agreed order and what's left are in **`docs/WEB-HANDOFF.md`**: start there for that work.
+Lukas asked for the web app to look, feel and behave as close to β as possible, in small releases he tries locally first. The agreed list is done (v0.31 to v0.35.1). For more web work, start with **`docs/WEB-HANDOFF.md`**: what was matched, what the web can't do, and how to test against β.
 
 ## Working on Training β (`ios-native/`)
 Active work since 2026-11-12. Start with `ios-native/HANDOFF.md` (where it stands, code map, everything learned about testing it), then `docs/NATIVE-REBUILD.md`. Don't touch the web app for β work, and don't touch `ios-native/` for web work. Lukas gets a new β build on his phone by pressing ▶ in Xcode, or automatically within ~4 days: this Mac re-signs and installs the latest commit on `main` by itself (`ios-native/README.md` → "It renews itself"), so don't commit half-finished work to `main`.
 - Build only: `ios-native/dev/run-sim.sh`. Build, install and launch: `ios-native/dev/run-sim.sh launch <UDID>` (`CONF=Release` for the optimised build, e.g. performance checks with `-perfData 104 -perfLog 1`).
 - Tests: `xcodebuild test -project ios-native/Training.xcodeproj -scheme Training -destination 'platform=iOS Simulator,name=iPhone 17'`; one test: add `-only-testing:TrainingTests/<Class>/<method>`. Expected values for ported logic come from app.js itself (run it in node), not by hand.
 - **Lukas may be using the booted Simulator.** Use a second one (iPhone 17 `E641F2E5-E089-4733-A07E-CFB29E612F7F`), drive it with the iOS Simulator tool, and shut it down afterwards.
-- If builds fail with "There is no Info.plist found at …/SourcePackages/artifacts/…", macOS cleaned part of the build folder: `rm -rf "$TMPDIR/training-native-dd"` and build again.
+- If builds fail with "There is no Info.plist found at …/SourcePackages/artifacts/…", macOS cleaned part of the build folder: `rm -rf "$TMPDIR/training-native-dd"` (Debug) or `rm -rf "$TMPDIR/training-native-ddr"` (Release), and build again.
 - Animations: record with `xcrun simctl io <UDID> recordVideo --codec=h264 --force out.mp4` (stop with `kill -INT`), then `swift ios-native/dev/frames.swift out.mp4 <existing dir> 20 4` and `swift ios-native/dev/montage.swift <dir> <first> <last> <step> <cropTop> out.png`, and look at the frames. Screenshots alone hide hitches.
 - Colours: sheets use iOS's own sheet colours in dark mode (#1c1c1e / #2c2c2e via `Color.bg` / `Color.card`); the main tabs stay black. Small pop-ups over the exercise screen are drawn by the page (`PopUpHost`), not sheets; views inside close with the `popUpClose` environment value, never `dismiss` (which would close the exercise screen). The why is in HANDOFF and DECISIONS.
 
 ## Open items and ideas he hasn't decided on
-- Ask how v0.26 (the big performance update) feels on his iPhone: opening, swiping between exercises, ticking sets.
 - Not confirmed: the admin doc `admins/<his uid>` in Firestore (lets him remove anyone's shared database entries), and the account hardening steps (2-step verification on Google and GitHub, restricting the Firebase API key to the github.io site, etc.; see DECISIONS.md → Security).
 - Coaching switch: a friend can add workouts to your calendar (per-friend permission, off by default).
 - Muscle-group filter or labels on his own Exercises list.

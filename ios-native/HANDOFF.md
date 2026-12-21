@@ -1,22 +1,52 @@
-# Handoff: Training β (native SwiftUI app), next up: whatever Lukas says after using Swap / Delete workout and the smoother fold
+# Handoff: Training β (native SwiftUI app), next up: get it back on Lukas's phone
 
-Updated 2026-12-11 (sessions below: add into a workout, Swap, Delete workout, dragging rows like Apple's lists; then the
-smoother fold). **Everything is committed and pushed** (`f9b2924`, Lukas said push); auto-renew brings it to his phone
-within ~4 days, ▶ in Xcode right away. Lukas tried the drag on his phone ("feels right") and said Swap and Delete workout
-"feel good so far". The fold fix was checked on the Simulator only.
-**Next session, first thing:** ask how folding a workout while scrolled down feels on his phone, and how adding from the
-exercise screen's last page feels in real use. He hasn't tried the web app since v0.35 and said to leave it for now.
-Still unasked from earlier: how the PR chips feel on the phone (too many orange rows? the trophy?). Small UI changes are
-"just do them"; verify each on the second Simulator in light + dark, record anything that moves and look at the frames,
-run the tests, commit. Ask before pushing unless he says otherwise. **Read in this order:** `../CLAUDE.md` (how Lukas
-works), this file, `../docs/NATIVE-REBUILD.md` (the original plan and the data format), the "Fully native app" entries in
-`../docs/DECISIONS.md` (every choice and why), `README.md` here. The web app (`../app.js`) is the reference for shared
-rules: when docs and code disagree, the code wins. `../dev/README.md` → performance rules and `../docs/DECISIONS.md` →
-"Performance (v0.26)" describe how the *web* app was made fast; the same ideas (index, caches, no work during gestures)
-apply here. (Earlier, 2026-12-01: commit `5084984` from a web session changed β's plan footnote to "tap Move on the
-workout" and made `Clean.backup` keep β's extras, `SanitizeTests.testBackupKeepsBetaExtras`.)
+Updated 2026-12-19. The performance pass is done, merged and pushed (`779ca02`, 2026-12-12). `CLAUDE.md` and this file were
+updated on 2026-12-19 after an audit of the instruction files; check `git status` for whether that is committed yet.
 
-## Performance pass: "100× faster" and the ceiling (2026-12-12, branch `perf`)
+**Next session, first thing:** ask whether Training β opens on his phone. Its signature ran out on 14 Dec and auto-install
+has not managed to renew it since (next section). He may have pressed ▶ in Xcode himself; the log can't show that.
+
+He said "everything feels good" on 2026-12-12 about the fold, adding from the last page and the PR chips. He hasn't said how
+the speed-ups feel, and may not have had them on his phone yet. The web app is left alone for now (his choice, 2026-12-11).
+
+**How to work:** small UI changes are "just do them"; verify each on the second Simulator in light + dark, record anything
+that moves and look at the frames, run the tests, commit. Ask before pushing unless he says otherwise. **Read in this
+order:** `../CLAUDE.md` (how Lukas works), this file, `../docs/NATIVE-REBUILD.md` (the original plan and the data format), the
+"Fully native app" entries in `../docs/DECISIONS.md` (every choice and why), `README.md` here. The web app (`../app.js`) is the
+reference for shared rules: when docs and code disagree, the code wins. `../dev/README.md` → performance rules and
+`../docs/DECISIONS.md` → "Performance (v0.26)" describe how the *web* app was made fast; the same ideas (index, caches, no work
+during gestures) apply here.
+
+## Open: the app expired and Xcode keeps signing out (2026-12-11 → 19)
+- **What happened:** from 11 Dec 17:21 every auto-install build failed with "No Accounts: Add a new account in Accounts
+  settings": Xcode had no Apple ID. The copy on the phone expired 14 Dec 16:08 and stopped opening. His training is still
+  on the phone; installing the same app again keeps it. Never delete the app to fix this.
+- **It came back, then went again:** Xcode had an Apple ID on 15 Dec 22:47. Builds worked on 15 and 16 Dec, but both installs
+  failed with "Connection reset by peer" (Wi-Fi to the phone). By 17 Dec 05:31 the account was gone again, and on 19 Dec
+  Xcode's list is still empty. So signing in once may not last.
+- **Likely cause (found 2026-12-19):** the renewal itself. On 17 Dec it started while the Mac was asleep on battery, waking for
+  2 seconds at a time. At 03:31 its `xcodebuild` got an empty login from the keychain ("Invalid credentials in keychain …
+  missing Xcode-Username") and Xcode was signed out afterwards. The logs from 11 Dec are gone, so that time is a guess.
+- **Changed in `dev/auto-install.sh`:** it only renews with the Mac unlocked and its screen on; it uses a signature already on
+  the Mac if that outlasts the phone's copy by a day (no Apple ID needed); the notification says when Xcode is signed out.
+- **Reading the Mac's logs:** use `/usr/bin/log show`. In zsh plain `log` is a built-in and silently finds nothing.
+- **To fix:** Lukas signs in himself (Xcode → Settings → Accounts → +). Then, phone unlocked and preferably on a USB cable:
+  ▶ in Xcode, or `"$HOME/Library/Application Support/TrainingAutoInstall/auto-install.sh" --force` (ask first: it installs on
+  his phone). Check `log.txt` and `last-install.txt` beside it.
+- **Is an account there?** `plutil -p ~/Library/Preferences/com.apple.dt.Xcode.plist | sed -n 1,9p` (an empty
+  `IDE.Identifiers.Prod` list = signed out).
+- **Offered, not answered:** make auto-install warn at the first failed build. Today it only does so with under a day left,
+  so three days of failures passed silently.
+
+## Waiting for Lukas
+- **Measure on his phone?** Offered 2026-12-12, no answer. Every number so far is from the Simulator (±15%). `-perfData` uses
+  its own file and no longer touches the sample-data flag, but ticking *today's* sets in that mode still writes the shared
+  rest-stopwatch setting (the benchmark uses a past day, so it doesn't). Only with his OK, and the app must be signed first.
+- **Pushing:** `../CLAUDE.md` says small fixes "have been pushed directly"; this file and `../docs/WEB-HANDOFF.md` say ask first.
+  Follow "ask first" until he picks one, then make the files agree.
+- **"Before every push" in `../CLAUDE.md` → Testing** lists web checks only. Does he want them for β-only pushes too?
+
+## Performance pass: "100× faster" and the ceiling (2026-12-12, merged and pushed)
 Lukas asked for 100× better fluidity/performance or proof of the ceiling. Details, numbers and the proof: DECISIONS →
 "the 100× faster pass". **Benchmark:** `CONF=Release ./dev/run-sim.sh launch <UDID> -perfData 104 -perfLog 1 -perfScript 5`
 then read `Documents/perf-results.json` from `simctl get_app_container … data` (~2.5 min for 5 repeats). Compare builds
@@ -24,6 +54,16 @@ with the same benchmark; the empty-sheet control step is the floor for any sheet
 `xctrace record --launch -- <app path> <args>` (attaching by pid hung twice); each step is a signpost interval, so samples
 can be split per step. Rules learned: give pager pages both dimensions; no colour changes on `numericText` texts (fade a
 new text in); `Text(verbatim:)` for numbers in lists; a custom `Layout` must place with the proposal it measured with.
+**Results** (Simulator, 104 weeks of data, median of 5): time lost opening the calendar 184 → 115 ms, opening an exercise
+126 → 110 ms, swiping back to a full day 50 → 33 ms; a tick 272 → 227 ms of app CPU. All steps together lost 958 → 832 ms; the
+floor is 286 ms (an empty sheet costs ~50 ms each way), so at most ~2.9× is left, and Training's own code is 3–5% of it.
+**What's left, and why it wasn't done:** chart open/close (~80/65 ms over the floor; drawing the chart after the sheet lands
+would be visible, ask him) · calendar open (~65 ms, mostly the navigation bar and first months) · exercise open (~60 ms) · a
+tick drops 1 frame (every page and Today read all of `data`; fixing it means splitting how the store reports changes, big and
+risky) · switching tabs drops 1 frame (the Exercises list is sorted again each time). **Tried and dropped:** building only the
+visible exercise page on open made no measurable difference.
+**Benchmark traps:** a run must use one fixed day (it crossed midnight once and measured another day); build first, then
+measure with nothing else running; install the old and new builds in turn and compare medians of 5.
 
 ## Folding a workout while scrolled down glides (2026-12-11)
 Lukas: folding a workout on Today while scrolled down "jumps abruptly" to the top. Cause: the page gets shorter at once,
@@ -158,15 +198,16 @@ swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame
 - **Auto-renew (2026-11-24):** an hourly launchd job on this Mac re-signs and installs the latest commit on Lukas's iPhone
   over Wi-Fi when under 3 days of the free 7-day signature are left (README → "It renews itself"; `dev/auto-install.sh`).
   So **every commit on `main` reaches his phone within ~4 days, without ▶**: don't commit half-finished work to main.
-  Log: `~/Library/Application Support/TrainingAutoInstall/log.txt`. It has worked twice on its own (24 Nov, 29 Nov). On
+  Log: `~/Library/Application Support/TrainingAutoInstall/log.txt`. It worked on 24 Nov, 29 Nov, 3 Dec and 7 Dec; since 11 Dec
+  it fails (see "Open: the app expired" above). On
   29 Nov the install failed twice before working an hour later (the phone was listed but not ready, probably locked);
   the hourly retry covers that, nothing to fix. It builds `main` from its own mirror, updated by `.git/hooks/post-commit`
   (only commits on `main`; hooks aren't in git, so after a fresh clone run `dev/auto-install.sh --setup` again).
-  Commits made another way (a merge, a rebase, `git pull`) don't run post-commit: re-run `--setup` to refresh the mirror.
-- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 72 unit tests pass. Lukas has the project
+  Commits made another way (a merge, a rebase, `git pull`) don't run post-commit: re-run `--setup` to refresh the mirror
+  (or just push to it, as the hook does: `git push --force "$HOME/Library/Application Support/TrainingAutoInstall/repo.git" main:main`).
+- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 79 unit tests pass (2026-12-12). Lukas has the project
   open in Xcode with his Team set; ▶ still works for an instant install, otherwise auto-renew brings commits within ~4 days.
-- Everything is pushed (2026-11-30, at Lukas's request), including his own CLAUDE.md edit; `.DS_Store` is now in
-  `.gitignore`. Pushing β work only publishes the `ios-native/` folder on GitHub Pages; it doesn't change the web app.
+- Pushing β work only publishes the `ios-native/` folder on GitHub Pages; it doesn't change the web app.
   Commit style: `native: <what>` + bullets. Pushing from this Mac works (HTTPS, token in the keychain).
 - `GoogleService-Info.plist` is in `Training/` (Lukas registered the iOS app in Firebase on 2026-11-11), so sign-in works.
   Whether he has signed in with his real account on the β app is unknown: ask before testing anything that would touch it.
@@ -278,7 +319,7 @@ How to measure (the tools exist now):
 - `CONF=Release ./dev/run-sim.sh launch <UDID> -perfData 104 -perfLog 1`, then
   `xcrun simctl spawn <UDID> log stream --style compact --predicate 'subsystem == "perf"'`: dropped frames per second, slow
   work (`Perf.measure`), and which views redrew after each burst (`let _ = Perf.body("Name")` in a body). `-perfData` uses
-  `training-perf.json` and turns sync off; never use it on Lukas's phone.
+  `training-perf.json` and turns sync off; don't use it on Lukas's phone without his OK (see "Waiting for Lukas").
 - Time Profiler: `xcrun xctrace record --template 'Time Profiler' --device <UDID> --attach Training --time-limit 10s
   --output x.trace`, then `xcrun xctrace export --input x.trace --xpath '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]'`
   and sum main-thread samples (1 ms each) by frame or binary. The Simulator's frame drops vary ±150 ms run to run (the Mac
