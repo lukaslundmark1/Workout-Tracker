@@ -73,7 +73,8 @@ in_use() {
 }
 if [[ "${1:-}" != --force ]] && ! in_use; then exit 0; fi
 
-if ! xcrun devicectl list devices 2>/dev/null | grep "$DEVICE" | grep -q available; then
+# "available", or "connected" while something on the Mac is using it (but not "unavailable")
+if ! xcrun devicectl list devices 2>/dev/null | grep "$DEVICE" | grep -Eq '[[:space:]](available|connected)'; then
   log "phone not reachable (expires $(date -r $until_s '+%a %d %b %H:%M')), trying again later"
   (( until_s - now < 86400 )) && (( $(date +%H) == 18 )) && notify "Expires $(date -r $until_s '+%a %H:%M'). Open the Mac and keep the iPhone on the same Wi-Fi to renew it."
   exit 0

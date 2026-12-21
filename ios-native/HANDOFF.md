@@ -1,10 +1,9 @@
 # Handoff: Training β (native SwiftUI app), next up: hear how the bug-fix pass feels
 
-Updated 2026-12-21 after a bug-fix pass (next section), committed on `main` but **not pushed** unless `git status` says
-otherwise. The web half of it is v0.35.2.
+Updated 2026-12-21 after a bug-fix pass (next section), pushed the same day. The web half of it is v0.35.2, live.
 
-**Next session, first thing:** ask whether Training β opens on his phone and whether Xcode is still signed in. The copy
-installed on 19 Dec runs out Tue 22 Dec 22:48, and on 20 Dec Xcode was signed out again ("Open: the app expired" below).
+**Next session, first thing:** check that the renewal still works by itself (`log.txt`): the copy on his phone (`bc0a22b`,
+installed 21 Dec) runs out Mon 28 Dec 22:21, so it should renew from 25 Dec on.
 
 He said "everything feels good" on 2026-12-12 about the fold, adding from the last page and the PR chips. He hasn't said how
 the speed-ups feel, and may not have had them on his phone yet. The web app is left alone for now (his choice, 2026-12-11).
@@ -34,8 +33,12 @@ Rules and why: DECISIONS → "How sheets close" and "Last time is one workout's 
   pager land on page 1. Only the tool does this; wait until it has settled.
 
 ## Open: the app expired and Xcode keeps signing out (2026-12-11 → 20)
-- **Latest:** renewed on 19 Dec (runs out Tue 22 Dec 22:48). The 20 Dec renewal failed with "No Accounts" again; Lukas was asked
-  to sign in to Xcode and press ▶.
+- **Latest: renewed 21 Dec, good until Mon 28 Dec 22:21.** The 20 and 21 Dec renewals had failed with "No Accounts" while Lukas
+  still saw himself signed in: Xcode had been open since 11 Dec and its *saved* account list was empty (that list is all the
+  renewal sees). Quitting and reopening Xcode and signing in filled it. Whether the saved sign-in lasts is still unknown.
+- **▶ may not extend the 7 days:** Xcode reuses the profile it has until that runs out. The script puts it aside first, so
+  renew with `--force`.
+- **Fixed 21 Dec:** the script took a phone listed as "connected" (something on the Mac is using it) for unreachable.
 - **What happened:** from 11 Dec 17:21 every auto-install build failed with "No Accounts: Add a new account in Accounts
   settings": Xcode had no Apple ID. The copy on the phone expired 14 Dec 16:08 and stopped opening. His training is still
   on the phone; installing the same app again keeps it. Never delete the app to fix this.
