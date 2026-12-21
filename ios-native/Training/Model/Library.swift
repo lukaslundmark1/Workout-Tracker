@@ -254,12 +254,13 @@ extension Store {
     struct ExerciseFields { var name = "", muscle = "", equip = "", instructions = "", note = "", video = "" }
 
     /// New / Edit Exercise. Returns (error, id).
+    static let badVideo = "That doesn't look like a YouTube link."
     func saveExercise(id: String?, _ f: ExerciseFields) -> (error: String?, id: String?) {
         let name = String(f.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         if name.isEmpty { return ("Give the exercise a name.", nil) }
         if data.exercises.contains(where: { $0.name.lowercased() == name.lowercased() && $0.id != id }) { return ("An exercise with that name already exists.", nil) }
         let video = f.video.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !video.isEmpty && ytId(video) == nil { return ("That doesn't look like a YouTube link.", nil) }
+        if !video.isEmpty && ytId(video) == nil { return (Store.badVideo, nil) }
         var d = data
         let i: Int
         if let id, let j = d.exercises.firstIndex(where: { $0.id == id }) { i = j }
@@ -363,7 +364,18 @@ nonisolated func fmtStat(_ v: Double, _ s: StatKind) -> String {
 // MARK: Workout summary (app.js → renderSummary)
 
 struct WorkoutSummary {
-    enum Delta: Equatable { case first, up(Int), down(Int), same }
+    enum Delta: Equatable {
+        case first, up(Int), down(Int), same
+        /// The change of the best set's estimated 1RM, in %. Bodyweight sets are logged at 0 kg, where that is 0: they
+        /// compare their most reps, and going from no weight to some counts as +100%.
+        init(from old: [LoggedSet], to new: [LoggedSet]) {
+            func best(_ v: (LoggedSet) -> Double) -> (old: Double, new: Double) { (old.map(v).max() ?? 0, new.map(v).max() ?? 0) }
+            var b = best(e1rm)
+            if b.old <= 0 { b = b.new > 0 ? (1, 2) : best { Double($0.reps) } }
+            let pct = b.old > 0 ? Int(floor((b.new - b.old) / b.old * 100 + 0.5)) : 0   // JS Math.round
+            self = pct > 0 ? .up(pct) : pct < 0 ? .down(-pct) : .same
+        }
+    }
     struct ExRow: Identifiable { var id: String; var name: String; var sets: Int; var best: LoggedSet; var delta: Delta }
     /// An exercise with PRs: its best-ever set (`best`: estimated 1RM now and before), and the sets that beat the same set
     /// last time (`ups`: set number and chip, e.g. (2, "+1 rep")). `set` is the one shown on the right.
@@ -392,9 +404,7 @@ extension Store {
             let best = mine.dropFirst().reduce(mine[0]) { e1rm($1) > e1rm($0) ? $1 : $0 }
             var delta = WorkoutSummary.Delta.first
             if let pk = prevDateOf(id, k) {
-                let pb = setsOf(id, pk).map(e1rm).max() ?? 0
-                let pct = Int(floor(((e1rm(best) - pb) / pb) * 100 + 0.5))   // JS Math.round
-                delta = pct > 0 ? .up(pct) : pct < 0 ? .down(-pct) : .same
+                delta = .init(from: setsOf(id, pk), to: mine)
             }
             return .init(id: id, name: exById(id)!.name, sets: mine.count, best: best, delta: delta)
         }

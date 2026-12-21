@@ -183,11 +183,13 @@ struct VideoPlayerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let route: VideoRoute
     @State private var current: String?
+    @State private var kept = Kept<[String]>()
 
     private var set: LoggedSet? { store.data.sets.first { $0.id == route.setId } }
 
     var body: some View {
-        let ids = set?.v ?? []
+        // after unlinking the last video it stays while the sheet slides away
+        let ids = kept(set?.v.flatMap { $0.isEmpty ? nil : $0 }) ?? []
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()

@@ -403,10 +403,14 @@ final class Store {
     func setPRs(_ exId: String, _ k: String, _ sets: [LoggedSet]) -> [String: SetPR] {
         guard !sets.isEmpty else { return [:] }
         var out: [String: SetPR] = [:]
-        if let pk = prevDateOf(exId, k) {
-            let prev = setsOf(exId, pk)
-            for s in sets where s.slot >= 0 && s.slot < prev.count && Store.beats(s, prev[s.slot]) {
-                out[s.id] = SetPR(chip: Store.chipText(s, beat: prev[s.slot], units), best: false, beat: prev[s.slot])
+        if prevDateOf(exId, k) != nil {
+            let day = dayOf(k)
+            for (g, mine) in Dictionary(grouping: sets, by: { groupOf($0, in: day) ?? otherGroup }) {
+                let last = lastTime(exId, k, g)
+                for s in mine {
+                    guard let p = Store.sameSet(s.slot, in: last), Store.beats(s, p) else { continue }
+                    out[s.id] = SetPR(chip: Store.chipText(s, beat: p, units), best: false, beat: p)
+                }
             }
         }
         if let pr = prFor(exId, k), sets.contains(where: { $0.id == pr.set.id }), let chip = prChip(exId, k) {
@@ -421,6 +425,23 @@ final class Store {
         return e1rm(best) > pb + 1e-6 ? (best, pb, e1rm(best)) : nil
     }
 
+    /// The sets "last time" means for an exercise in workout `g` on day `k`: one workout's sets from the last day it was
+    /// logged, that of the same workout if it's there, otherwise the day's first with it. (An exercise can be in two
+    /// workouts on one day, and each numbers its own sets from 1.)
+    func lastTime(_ exId: String, _ k: String, _ g: String) -> [LoggedSet] {
+        guard let pk = prevDateOf(exId, k) else { return [] }
+        let all = setsOf(exId, pk)
+        guard all.contains(where: { $0.w != all[0].w }) else { return all }     // one workout: the usual case
+        let day = dayOf(pk), by = Dictionary(grouping: all) { groupOf($0, in: day) ?? otherGroup }
+        return by[g] ?? day.items.lazy.filter { $0.exId == exId }.compactMap { by[$0.w ?? otherGroup] }.first ?? all
+    }
+    /// Set number `i` (from 0) among one workout's sets, nil if it was skipped. By its number, not its place in the list;
+    /// only old data without set numbers goes by place.
+    nonisolated static func sameSet(_ i: Int, in sets: [LoggedSet]) -> LoggedSet? {
+        if Set(sets.map(\.slot)).count == sets.count { return sets.first { $0.slot == i } }
+        return sets.indices.contains(i) ? sets[i] : nil
+    }
+
     // MARK: Exercise screen
 
     func logModel(_ k: String, _ i: Int) -> LogModel? {
@@ -433,7 +454,7 @@ final class Store {
         let maxSlot = today.map(\.slot).max() ?? -1
         let prevK = prevDateOf(ex.id, k)
         return LogModel(k: k, day: day, item: item, g: g, ex: ex, today: today, bySlot: bySlot, n: max(item.sets ?? 0, maxSlot + 1),
-                        dkey: ex.id + "|" + k + "|" + g, prevK: prevK, prevSets: prevK.map { setsOf(ex.id, $0) } ?? [], idx: i, total: day.items.count)
+                        dkey: ex.id + "|" + k + "|" + g, prevK: prevK, prevSets: lastTime(ex.id, k, g), idx: i, total: day.items.count)
     }
 
     /// Suggested values for a row that isn't done yet:
@@ -442,7 +463,7 @@ final class Store {
     /// row with nothing of its own copies the set above.)
     func suggest(_ m: LogModel, _ i: Int) -> Draft {
         if let d = drafts[m.dkey]?[i] { return d }
-        if i < m.prevSets.count { let p = m.prevSets[i]; return Draft(w: units.w(p.weight), r: String(p.reps)) }
+        if let p = Store.sameSet(i, in: m.prevSets) { return Draft(w: units.w(p.weight), r: String(p.reps)) }
         var j = i - 1
         while j >= 0 { if let s = m.bySlot[j] { return Draft(w: units.w(s.weight), r: String(s.reps)) }; j -= 1 }
         if let p = m.prevSets.last { return Draft(w: units.w(p.weight), r: String(p.reps)) }

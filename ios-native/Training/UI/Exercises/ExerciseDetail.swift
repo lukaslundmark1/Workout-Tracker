@@ -16,8 +16,8 @@ struct ExerciseDetail: View {
 
     var body: some View {
         let _ = Perf.body("ExerciseDetail")
-        NavigationStack {
-            if let ex = store.exById(exId) {
+        WhileThere(store.exById(exId)) { ex in
+            NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Picker("Show", selection: Binding(get: { stat }, set: { v in Haptics.select(); Motion.run { statRaw = v.rawValue } })) {
@@ -45,8 +45,6 @@ struct ExerciseDetail: View {
                         ToolbarItem(placement: .topBarTrailing) { Button("Edit") { editing = true } }
                     }
                 }
-            } else {
-                Color.clear.onAppear { dismiss() }
             }
         }
         .pageColors()
@@ -156,7 +154,7 @@ struct ProgressChart: View {
         let t = ticks, y0 = t.first ?? 0, y1 = t.last ?? 1
         let fill = LinearGradient(stops: [.init(color: Color.tint.opacity(0.26), location: 0), .init(color: Color.tint.opacity(0.05), location: 0.65), .init(color: Color.tint.opacity(0), location: 1)],
                                   startPoint: .top, endPoint: .bottom)
-        let drawn = thinned(pts, to: 100)     // (reading a point by dragging still uses every session: `selected`)     // (reading a point by dragging still uses every session: `selected`)
+        let drawn = thinned(pts, to: 100)     // (reading a point by dragging still uses every session: `selected`)
         Chart {
             ForEach(drawn) { p in
                 if drawn.count > 1 {
@@ -246,6 +244,7 @@ struct HistoryList: View {
     var ix: SetIndex? = nil              // someone else's sets (a friend's); nil = yours
     @State private var playing: VideoRoute?
     @State private var openLog: LogRoute?
+    @State private var summary: GroupKey?
 
     var body: some View {
         let _ = Perf.body("HistoryList")
@@ -269,12 +268,7 @@ struct HistoryList: View {
             }
         }
         .sheet(item: $playing) { VideoPlayerSheet(route: $0) }
-        .sheet(item: $openLog) { r in
-            LogView(day: r.day, startExId: r.exId, startIndex: store.logStart(r.exId, r.day) ?? 0)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(38)
-        }
+        .logSheet($openLog, summary: $summary)
     }
 
     private func dayCard(_ k: String, _ x: SetIndex, _ prs: [String: String], tappable: Bool) -> some View {

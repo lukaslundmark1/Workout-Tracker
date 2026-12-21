@@ -13,11 +13,14 @@ struct ProfileView: View {
     @State private var loadError = ""
     @State private var confirmRemove = false
     @State private var sending = false
+    @State private var kept = Kept<FriendLink>()
 
     enum Route: Hashable { case workouts, workout(String), exercise(String) }
 
     private var f: Friends { cloud.friends }
-    private var link: FriendLink? { linkId.flatMap { f.link($0) }.flatMap { $0.accepted ? $0 : nil } }
+    private var linkNow: FriendLink? { linkId.flatMap { f.link($0) }.flatMap { $0.accepted ? $0 : nil } }
+    /// The friend this is about, also while the page slides away because you're no longer friends
+    private var link: FriendLink? { kept(linkNow) }
     private var mine: ProfileSource { ProfileSource(exercises: store.data.exercises, ix: store.index, days: store.data.days, mine: true) }
     private var name: String { link.map { $0.name(f.me) } ?? f.myNameOrYou(store) }
     /// What the pages show: your own training, or the friend's loaded copy
@@ -27,7 +30,7 @@ struct ProfileView: View {
         NavigationStack {
             Group {
                 if linkId != nil && link == nil {
-                    Color.clear.onAppear { dismiss() }               // no longer friends
+                    Color.clear
                 } else {
                     List { content }
                         .listStyle(.insetGrouped)
@@ -59,6 +62,7 @@ struct ProfileView: View {
             }
         }
         .pageColors()
+        .onChange(of: linkId != nil && linkNow == nil, initial: true) { _, gone in if gone { dismiss() } }      // no longer friends
         .task(id: link?.theyShare(f.me)) { if link?.theyShare(f.me) == true { await load(force: false) } }
         .sheet(isPresented: $sending) { if let l = link { SendPickSheet(linkId: l.id) } }
     }

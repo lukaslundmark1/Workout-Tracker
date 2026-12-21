@@ -5,15 +5,17 @@ struct LogView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let day: String
-    let startExId: String
+    var finished: (GroupKey?) -> Void        // a workout was finished here: close this, then show its summary (nil: nothing logged)
     @State private var pos: Int?
     @State private var finishFor: GroupKey?
     @State private var popUp: LogPopUp?
+    @State private var adding: AddTo?
+    @State private var added: String?        // the page to go to once the Add sheet has gone
     @State private var openedAt = Date()     // pages shown right as the screen opens land their rows one by one
 
     /// The page is known before the screen is drawn (setting it afterwards made the page dots spring in from the top)
-    init(day: String, startExId: String, startIndex: Int) {
-        self.day = day; self.startExId = startExId
+    init(day: String, startIndex: Int, finished: @escaping (GroupKey?) -> Void) {
+        self.day = day; self.finished = finished
         _pos = State(initialValue: startIndex)
     }
 
@@ -26,10 +28,9 @@ struct LogView: View {
         NavigationStack {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element.pageId) { i, _ in
-                        LogPage(day: day, idx: i, openedAt: openedAt, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, goTo: { exId, g in
-                            if let j = items.firstIndex(where: { $0.exId == exId && $0.w == g }) { Motion.run(Motion.screen) { pos = j } }
-                        })
+                    // by place, not by exercise: a swap changes the page's contents, where a new page would fade in over the old one
+                    ForEach(items.indices, id: \.self) { i in
+                        LogPage(day: day, idx: i, openedAt: openedAt, onFinish: { g in finishFor = GroupKey(k: day, g: g) }, openPopUp: { popUp = $0 }, openAdd: { adding = $0 })
                             .containerRelativeFrame([.horizontal, .vertical])   // (both: with only the width, the pager measured the page's whole content to know its height, ~25 ms in the first frame of a swipe or an open; 2026-12-11)
                             .id(i)
                     }
@@ -54,7 +55,7 @@ struct LogView: View {
         // drawn by the page, not a sheet: a sheet on top would turn this page grey (see PopUpHost)
         .overlay {
             PopUpHost(item: $finishFor) { r in
-                FinishSheet(day: r.k, g: r.g) { finished in if finished { dismiss() } }
+                FinishSheet(day: r.k, g: r.g, done: finished)     // (the pop-up goes down with the page)
             }
         }
         .overlay {
@@ -63,6 +64,17 @@ struct LogView: View {
                 case .note(let exId): NoteSheet(exId: exId)
                 case .video(let exId, let g): LinkVideoSheet(day: day, exId: exId, g: g)
                 }
+            }
+        }
+        // Opened from here, not from the page, so it doesn't depend on a page that a swap changes
+        .sheet(item: $adding, onDismiss: {
+            guard let id = added else { return }
+            added = nil
+            if let j = items.firstIndex(where: { $0.pageId == id }) { Motion.run(Motion.screen) { pos = j } }
+        }) { a in
+            AddSheet(day: day, exercisesOnly: true, group: a.group, swapping: a.swapping) { exId in
+                if a.swapping == nil { added = exId.map { WorkoutItem.pageId($0, a.group) } }
+                adding = nil
             }
         }
         .pageColors()
@@ -185,9 +197,17 @@ enum LogPopUp: Identifiable {
     var id: String { switch self { case .note(let e): "n" + e; case .video(let e, let g): "v" + e + g } }
 }
 
+/// Adding an exercise from the exercise screen: to which workout, or in place of which exercise
+struct AddTo: Identifiable {
+    var group: String
+    var swapping: String?
+    var id: String { group + "|" + (swapping ?? "") }
+}
+
 extension WorkoutItem {
     /// Tells pages apart when an exercise is in two workouts on one day
-    var pageId: String { exId + "|" + (w ?? otherGroup) }
+    var pageId: String { Self.pageId(exId, w ?? otherGroup) }
+    static func pageId(_ exId: String, _ g: String) -> String { exId + "|" + g }
 }
 
 /// Where each set row is on screen (kept out of SwiftUI state so scrolling doesn't redraw anything).
@@ -201,10 +221,8 @@ struct LogPage: View {
     var openedAt = Date.distantPast
     var onFinish: (String) -> Void          // finish this page's workout
     var openPopUp: (LogPopUp) -> Void       // note / link video, drawn by the exercise screen (see PopUpHost)
-    var goTo: (String, String) -> Void      // an exercise just added (and its workout)
+    var openAdd: (AddTo) -> Void            // add or swap an exercise
     @State private var frames = RowFrames()
-    @State private var showAdd = false
-    @State private var swapping = false
     @State private var history = false
 
     var body: some View {
@@ -222,11 +240,6 @@ struct LogPage: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.viewport = $0 }
             }
             .sheet(isPresented: $history) { ExerciseDetail(exId: m.ex.id, mode: .history).presentationDragIndicator(.visible) }
-            // added from the last page: it goes in that page's workout (2026-12-11, Lukas)
-            .sheet(isPresented: $showAdd) { AddSheet(day: day, exercisesOnly: true, group: m.g) { exId in
-                if let exId { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { goTo(exId, m.g) } }
-            } }
-            .sheet(isPresented: $swapping) { AddSheet(day: day, exercisesOnly: true, group: m.g, swapping: m.ex.id) }
         } else {
             Color.bg
         }
@@ -234,7 +247,7 @@ struct LogPage: View {
 
     /// Swap this exercise for another, on this day only (while nothing is logged for it)
     private func swapButton(_ m: LogModel) -> some View {
-        Button { store.padClose(); swapping = true } label: { Label("Swap", systemImage: "arrow.left.arrow.right") }
+        Button { store.padClose(); openAdd(AddTo(group: m.g, swapping: m.ex.id)) } label: { Label("Swap", systemImage: "arrow.left.arrow.right") }
             .font(.system(size: 15, weight: .medium)).foregroundStyle(Color.tint)
             .buttonStyle(PressStyle())
             .disabled(!m.today.isEmpty)
@@ -346,7 +359,8 @@ struct LogPage: View {
                     .padding(.top, 22)
             }
             if isLast {
-                Button { showAdd = true } label: { Label("Add exercise", systemImage: "plus") }
+                // it goes in this page's workout (2026-12-11, Lukas)
+                Button { openAdd(AddTo(group: m.g)) } label: { Label("Add exercise", systemImage: "plus") }
                     .buttonStyle(TintedButton())
                     .padding(.top, 14)
             }

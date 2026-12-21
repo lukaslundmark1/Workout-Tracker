@@ -7,8 +7,9 @@ struct ExerciseForm: View {
     @Environment(\.dismiss) private var dismiss
     let exId: String?
     var preset = Preset()
-    var saved: (String) -> Void = { _ in }
-    var deleted: () -> Void = {}
+    var saved: ((String) -> Void)? = nil       // a new exercise; closes this
+    var deleted: (() -> Void)? = nil           // closes this
+    @State private var kept = Kept<Exercise>()
     @State private var f = Store.ExerciseFields()
     @State private var loaded = false
     @State private var error = ""
@@ -16,7 +17,7 @@ struct ExerciseForm: View {
     @FocusState private var nameFocused: Bool
 
     var body: some View {
-        let ex = exId.flatMap(store.exById)
+        let ex = kept(exId.flatMap(store.exById))
         let fromDb = ex?.lib.flatMap { Library.byId($0) } != nil
         NavigationStack {
             List {
@@ -25,7 +26,7 @@ struct ExerciseForm: View {
                         .font(.system(size: 20, weight: .semibold))
                         .focused($nameFocused)
                         .onChange(of: f.name) { error = "" }
-                }
+                } footer: { if error != Store.badVideo { FormError(text: error) } }
                 Section("Muscle group") { chips(Library.muscles, $f.muscle) }
                 Section("Equipment") { chips(Library.equipment, $f.equip) }
                 Section { TextField("Setup, cues, things to remember…", text: $f.instructions, axis: .vertical).lineLimit(3...8) }
@@ -36,15 +37,23 @@ struct ExerciseForm: View {
                 } header: { optional("Note", "shows when you log it") }
                 Section {
                     TextField("YouTube link", text: $f.video).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { optional("Video", "optional") }
+                        .onChange(of: f.video) { error = "" }
+                } header: { optional("Video", "optional") } footer: { if error == Store.badVideo { FormError(text: error) } }
                 Section("Exercise database") {
                     Text(fromDb ? "From the exercise database. Your notes, video and changes stay private to you."
                                 : "Sign in to share exercises with the database. This one stays private.")
                         .font(.system(size: 15)).foregroundStyle(Color.label2)
                 }
-                if !error.isEmpty { Section { Text(error).foregroundStyle(Color.red) }.listRowBackground(Color.clear) }
                 if ex != nil {
-                    Section { Button("Delete Exercise", role: .destructive) { Haptics.warn(); confirmDelete = true } }
+                    Section {
+                        Button("Delete Exercise", role: .destructive) { Haptics.warn(); confirmDelete = true }
+                            .confirmationDialog(deleteTitle(ex), isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete Exercise", role: .destructive) {
+                                    if let id = exId { Haptics.impact(); Motion.run { store.deleteExercise(id) } }
+                                    if let deleted { deleted() } else { dismiss() }
+                                }
+                            }
+                    }
                 }
             }
             .navigationTitle(ex == nil ? "New Exercise" : "Edit Exercise")
@@ -55,12 +64,6 @@ struct ExerciseForm: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { save() } label: { Image(systemName: "checkmark") }.accessibilityLabel("Save")
-                }
-            }
-            .confirmationDialog(deleteTitle(ex), isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete Exercise", role: .destructive) {
-                    if let id = exId { Haptics.impact(); Motion.run { store.deleteExercise(id) } }
-                    dismiss(); deleted()
                 }
             }
         }
@@ -95,9 +98,8 @@ struct ExerciseForm: View {
     }
     private func save() {
         let r = store.saveExercise(id: exId, f)
-        if let e = r.error { Haptics.error(); Motion.run { error = e }; return }
+        if let e = r.error { Haptics.error(); Motion.run { error = e }; nameFocused = e != Store.badVideo; return }
         Haptics.success()
-        dismiss()
-        if let id = r.id { saved(id) }
+        if let saved, let id = r.id { saved(id) } else { dismiss() }
     }
 }

@@ -108,8 +108,8 @@ struct AcceptFriendSheet: View {
 
     var body: some View {
         let f = cloud.friends
-        NavigationStack {
-            if let l = f.link(linkId) {
+        WhileThere(f.link(linkId)) { l in
+            NavigationStack {
                 let name = l.name(f.me)
                 List {
                     Section {
@@ -144,8 +144,6 @@ struct AcceptFriendSheet: View {
                         Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
                     }
                 }
-            } else {
-                Color.clear.onAppear { dismiss() }
             }
         }
         .presentationDetents([.medium])
@@ -159,11 +157,12 @@ struct GiftSheet: View {
     @Environment(Cloud.self) private var cloud
     @Environment(\.dismiss) private var dismiss
     let giftId: String
+    var added: (Store.OpenRequest) -> Void        // what was added; closes this
 
     var body: some View {
         let f = cloud.friends
-        NavigationStack {
-            if let g = f.giftsIn.first(where: { $0.id == giftId }) {
+        WhileThere(f.giftsIn.first { $0.id == giftId }) { g in
+            NavigationStack {
                 List { content(g) }
                     .listStyle(.insetGrouped)
                     .navigationTitle("From \(g.fromName.isEmpty ? "a friend" : g.fromName)")
@@ -173,8 +172,6 @@ struct GiftSheet: View {
                             Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
                         }
                     }
-            } else {
-                Color.clear.onAppear { dismiss() }
             }
         }
     }
@@ -242,13 +239,8 @@ struct GiftSheet: View {
     private func add(_ g: Gift) {
         guard let what = cloud.friends.add(g) else { return }
         Haptics.success()
-        dismiss()
         store.showToast(ToastMsg(kind: .done, title: "\(g.name) added", sub: g.kind == "plan" ? "Start it whenever you like" : "It's in your workouts"))
-        // Open what was added in the Workouts tab, once this sheet has gone
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            store.tab = .workouts
-            store.openRequest = what
-        }
+        added(what)
     }
 }
 
@@ -263,8 +255,8 @@ struct SendPickSheet: View {
 
     var body: some View {
         let f = cloud.friends
-        NavigationStack {
-            if let l = f.link(linkId) {
+        WhileThere(f.link(linkId)) { l in
+            NavigationStack {
                 List {
                     if !store.data.plans.isEmpty {
                         Section("Plans") {
@@ -289,8 +281,6 @@ struct SendPickSheet: View {
                         Button { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Close")
                     }
                 }
-            } else {
-                Color.clear.onAppear { dismiss() }
             }
         }
     }

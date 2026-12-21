@@ -101,7 +101,7 @@ enum PerfScript {
             let slot = (store.logModel(k, 0)?.n ?? 1) - 1
             await measure("set: tick", settle: 1) { store.toggle(k, 0, slot) }
             await measure("set: untick", settle: 1) { store.toggle(k, 0, slot) }
-            await measure("pad: open", settle: 1) { store.padOpen(k, items[0].exId, 0, .w, group: route.g) }
+            await measure("pad: open", settle: 1) { store.padOpen(k, items[0].exId, 0, .w, group: route.g ?? otherGroup) }
             await measure("pad: 3 keys", settle: 0.6) { store.padKey("1"); store.padKey("0"); store.padKey("0") }
             await measure("pad: close", settle: 1) { store.padClose() }
             store.drafts = [:]

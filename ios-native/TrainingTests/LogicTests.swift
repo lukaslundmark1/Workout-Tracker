@@ -119,6 +119,32 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(s.suggest(m2, 2), Draft(w: "90", r: "3"))
     }
 
+    /// Last time set 2 was skipped (sets 1 and 3 ticked): set 3 is still set 3, not "the second one" (2026-12-21)
+    func testASkippedSetLastTimeKeepsItsPlace() {
+        var day = Day(); day.items = [WorkoutItem(exId: "a", sets: 3)]
+        let s = store([set("a", "2026-11-01", 0, 80, 8), set("a", "2026-11-01", 2, 60, 12)], days: ["2026-11-04": day])
+        let m = s.logModel("2026-11-04", 0)!
+        XCTAssertEqual(s.suggest(m, 2), Draft(w: "60", r: "12"), "set 3 → set 3")
+        let now = [set("a", "2026-11-04", 1, 62.5, 12), set("a", "2026-11-04", 2, 62.5, 12)]
+        s.data.sets += now
+        let prs = s.setPRs("a", "2026-11-04", now)
+        XCTAssertNil(prs["a-2026-11-04-1"], "there was no set 2 to beat")
+        XCTAssertEqual(prs["a-2026-11-04-2"]?.chip, "+2.5 kg")
+    }
+
+    /// Bodyweight exercises are logged at 0 kg, so their estimated 1RM is 0: no dividing by it (it closed the app when the
+    /// summary opened, found 2026-12-21). The change is then in reps.
+    func testSummaryOfABodyweightExercise() {
+        func delta(_ w: Double, _ r: Int, after w0: Double, _ r0: Int) -> WorkoutSummary.Delta {
+            store([set("a", "2026-11-01", 0, w0, r0), set("a", "2026-11-04", 0, w, r)]).summary("2026-11-04").exercises[0].delta
+        }
+        XCTAssertEqual(delta(0, 12, after: 0, 10), .up(20))
+        XCTAssertEqual(delta(0, 10, after: 0, 10), .same)
+        XCTAssertEqual(delta(0, 8, after: 0, 10), .down(20))
+        XCTAssertEqual(delta(10, 5, after: 0, 10), .up(100), "with weight for the first time")
+        XCTAssertEqual(delta(0, 10, after: 10, 5), .down(100))
+    }
+
     func testBackupRoundTrip() throws {
         // A backup in the web app's shape (numbers as JS writes them, optional fields missing) loads and saves back the same way
         let json = """

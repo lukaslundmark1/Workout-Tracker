@@ -6,6 +6,7 @@ struct ExercisesView: View {
     @State private var query = ""
     @State private var openEx: Ident?
     @State private var browsing = false
+    @State private var made: Ident?          // a new exercise, opens once the database sheet has gone
 
     var body: some View {
         let _ = Perf.body("ExercisesView")
@@ -48,11 +49,8 @@ struct ExercisesView: View {
         }
         .sheet(item: $openEx) { e in ExerciseDetail(exId: e.id, mode: .detail).presentationDragIndicator(.visible) }
         .onReceive(NotificationCenter.default.publisher(for: PerfScript.note)) { n in if case .detail(let id) = (n.object as? PerfCmd)?.kind { openEx = id.map { Ident(id: $0) } } }
-        .sheet(isPresented: $browsing) {
-            LibraryView(mode: .list, query: query) { id in
-                // a new exercise of your own opens right away
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { openEx = Ident(id: id) }
-            }
+        .sheet(isPresented: $browsing, onDismiss: { if let m = made { made = nil; openEx = m } }) {
+            LibraryView(mode: .list, query: query) { id in made = Ident(id: id); browsing = false }
         }
     }
 }
@@ -93,15 +91,14 @@ struct LibRow: View {
 }
 
 /// The exercise database: search, muscle group and equipment filters, Create your own.
-/// mode .list adds to your exercises; .day adds it to the day and hands it back.
+/// mode .list adds to your exercises as you tap them; .day hands back the one you tap. Both hand back one you create.
 struct LibraryView: View {
     enum Mode { case list, day(String, String) }   // day: the day and the group an exercise goes in
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let mode: Mode
     @State var query: String
-    var choose: ((String) -> Void)? = nil           // day mode: does the adding (or swapping) instead of the default
-    var picked: (String) -> Void
+    var picked: (String) -> Void                    // closes this
     @State private var muscle = ""
     @State private var equip = ""
     @State private var creating = false
@@ -123,7 +120,7 @@ struct LibraryView: View {
                     ForEach(list) { x in
                         LibRow(x: x, state: rowState(x)) {
                             let id = store.addFromLib(x)
-                            if case .day(let k, let g) = mode { if let choose { choose(id) } else { store.addExercise(id, to: k, group: g) }; dismiss(); picked(id) }
+                            if case .day = mode { picked(id) }
                         }
                     }
                 } footer: {
@@ -153,10 +150,7 @@ struct LibraryView: View {
         }
         .pageColors()
         .sheet(isPresented: $creating) {
-            ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespaces), muscle: muscle, equip: equip)) { id in
-                if case .day(let k, let g) = mode { if let choose { choose(id) } else { store.addExercise(id, to: k, group: g) } }
-                dismiss(); picked(id)
-            }
+            ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespaces), muscle: muscle, equip: equip), saved: picked)
         }
     }
 

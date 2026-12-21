@@ -35,6 +35,29 @@ final class DayGroupsTests: XCTestCase {
         XCTAssertEqual(s.normalized(n), n, "stable")
     }
 
+    /// Squat last week in two workouts: heavy in Push (100 kg), light in Legs (60 kg). Their sets share set numbers, so
+    /// "last time" has to be one workout's sets, not all of them shuffled together (2026-12-21).
+    func testLastTimeIsOneWorkoutsSets() {
+        let s = store(), before = "2026-11-04"
+        s.addWorkout("push", to: before); s.addWorkout("legs", to: before)
+        let heavy = (0..<2).map { LoggedSet(id: "h\($0)", exId: "squat", date: before, slot: $0, weight: 100, reps: 5, ts: Double($0), w: "push") }
+        let light = (0..<3).map { LoggedSet(id: "l\($0)", exId: "squat", date: before, slot: $0, weight: 60, reps: 12, ts: Double(10 + $0), w: "legs") }
+        s.data.sets = heavy + light
+
+        s.addWorkout("push", to: k); s.addWorkout("legs", to: k); s.addExercise("squat", to: k)
+        func model(_ g: String) -> LogModel { s.logModel(k, s.dayOf(k).items.firstIndex { $0.exId == "squat" && $0.w == g }!)! }
+        XCTAssertEqual((0..<3).map { s.suggest(model("legs"), $0).w }, ["60", "60", "60"], "Legs suggests what Legs did")
+        XCTAssertEqual((0..<2).map { s.suggest(model("push"), $0).w }, ["100", "100"], "Push suggests what Push did")
+        XCTAssertEqual((0..<2).map { s.suggest(model(otherGroup), $0).w }, ["100", "100"], "neither: the day's first workout with it")
+        XCTAssertEqual(s.units.compact(model("legs").prevSets), "60 kg × 12, 12, 12", "Last time")
+
+        // a set beats the same set of the same workout
+        let mine = LoggedSet(id: "n", exId: "squat", date: k, slot: 1, weight: 62.5, reps: 12, ts: 100, w: "legs")
+        s.data.sets.append(mine)
+        XCTAssertEqual(s.setPRs("squat", k, [mine])["n"]?.chip, "+2.5 kg")
+        XCTAssertEqual(s.setPRs("squat", k, [mine])["n"]?.beat?.id, "l1")
+    }
+
     func testSameExerciseInTwoWorkoutsHasSeparateSets() {
         let s = store()
         s.addWorkout("push", to: k)

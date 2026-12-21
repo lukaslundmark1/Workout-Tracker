@@ -78,6 +78,11 @@ extension Store {
             ?? items.firstIndex { $0.exId == exId }
     }
 
+    /// The page a route opens: that exercise in that workout; without a workout, where it was logged
+    func page(of r: LogRoute) -> Int {
+        r.g.flatMap { g in dayOf(r.day).items.firstIndex { $0.exId == r.exId && $0.w == g } } ?? logStart(r.exId, r.day) ?? 0
+    }
+
     /// An exercise's sets on a day, in one group
     func setsOf(_ exId: String, _ k: String, _ g: String) -> [LoggedSet] {
         let all = setsOf(exId, k)

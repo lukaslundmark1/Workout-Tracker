@@ -183,6 +183,9 @@ struct DeleteAccountSheet: View {
                     }
                     .buttonStyle(DestructiveButton())
                     .disabled(!busy.isEmpty)
+                    .confirmationDialog("Delete your account and everything in it?", isPresented: $confirm, titleVisibility: .visible) {
+                        Button("Delete everything", role: .destructive) { run() }
+                    } message: { Text("This can't be undone.") }
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
             }
@@ -193,9 +196,6 @@ struct DeleteAccountSheet: View {
                     Button(role: .cancel) { dismiss() } label: { Image(systemName: "xmark") }.disabled(!busy.isEmpty)
                 }
             }
-            .confirmationDialog("Delete your account and everything in it?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Delete everything", role: .destructive) { run() }
-            } message: { Text("This can't be undone.") }
         }
         .interactiveDismissDisabled(!busy.isEmpty)
         .onAppear { exportURL = store.exportBackupFile() }

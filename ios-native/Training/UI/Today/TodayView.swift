@@ -1,8 +1,9 @@
 import SwiftUI
 
 struct LogRoute: Hashable, Identifiable {
-    var day: String; var exId: String; var g: String = otherGroup
-    var id: String { day + "|" + exId + "|" + g }
+    var day: String; var exId: String
+    var g: String?              // the workout; nil = the one it was logged in
+    var id: String { day + "|" + exId + "|" + (g ?? "?") }
 }
 /// A workout group to move (opens the calendar)
 typealias MoveRoute = GroupKey
@@ -23,7 +24,9 @@ struct TodayView: View {
     @State private var weekWin = -10...10
     static let dayEdge = 15, dayHalf = 35, weekEdge = 4, weekHalf = 10
     @State private var showAdd = false
+    @State private var added: LogRoute?           // opens once the Add sheet has gone
     @State private var finishFor: GroupKey?
+    @State private var finished: GroupKey?        // its summary opens once the Finish sheet has gone
     @State private var moveFor: MoveRoute?
     @State private var showCalendar = false
     @State private var perfEmpty = false          // the benchmark's control: an empty sheet
@@ -48,13 +51,7 @@ struct TodayView: View {
                 dayPager
         }
         .background(Color.bg)
-        // The exercise screen slides up from the bottom; swipe it down (or tap ⌄) and it goes back down
-        .sheet(item: $openLog) { r in
-            LogView(day: r.day, startExId: r.exId, startIndex: store.dayOf(r.day).items.firstIndex { $0.exId == r.exId && $0.w == r.g } ?? 0)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(38)
-        }
+        .logSheet($openLog, summary: Binding(get: { store.summaryFor }, set: { store.summaryFor = $0 }))
         .onAppear { sync(to: store.selected, animated: false) }
         .onChange(of: dayPos) { _, p in
             guard let p else { return }
@@ -68,16 +65,15 @@ struct TodayView: View {
         }
         // a far jump (the calendar, Today from far away) lands at once instead of scrolling past every day in between
         .onChange(of: store.selected) { old, k in sync(to: k, animated: abs(Day0.between(old, k)) <= 14) }
-        .sheet(isPresented: $showAdd) {
+        .sheet(isPresented: $showAdd, onDismiss: { if let a = added { added = nil; openLog = a } }) {
             AddSheet(day: store.selected) { exId in
                 // a single exercise opens right away, like the web app; a workout stays on the day
-                if let exId { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { openLog = LogRoute(day: store.selected, exId: exId) } }
+                added = exId.map { LogRoute(day: store.selected, exId: $0, g: otherGroup) }
+                showAdd = false
             }
         }
-        .sheet(item: $finishFor) { r in FinishSheet(day: r.k, g: r.g) { _ in } }
-        .sheet(item: Binding(get: { store.summaryFor }, set: { store.summaryFor = $0 })) { r in
-            SummaryView(day: r.k, g: r.g)
-                .presentationDragIndicator(.visible)
+        .sheet(item: $finishFor, onDismiss: { if let f = finished { finished = nil; store.summaryFor = f } }) { r in
+            FinishSheet(day: r.k, g: r.g) { finished = $0; finishFor = nil }
         }
         .sheet(item: $moveFor) { r in MoveSheet(from: r.k, group: r.g) }
         .sheet(isPresented: $perfEmpty) { Color.bg.ignoresSafeArea() }

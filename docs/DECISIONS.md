@@ -263,6 +263,27 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Last time is one workout's sets (both apps, web v0.35.2, 2026-12-21)
+- **Last time, the suggested values and the PR chips compare with one workout's sets:** the same workout's if it was done that
+  day, otherwise the day's first with the exercise. Sets used to be mixed when last time had the exercise in two workouts
+  (100 kg in Push and 60 kg in Legs suggested 100, 60, 100). Best-ever PRs, History and the summary's arrows still look at the
+  whole day.
+- **A set is compared with the set of the same number,** not the same place in the list: skipping set 2 last time made set 3
+  count as set 2. Old sets without distinct numbers still go by place.
+- **The summary's arrow for bodyweight exercises** (0 kg, so an estimated 1RM of 0) compares the most reps; going from no weight
+  to some shows +100%. Before, β crashed when the summary opened and the web showed no real percentage.
+
+## Fully native app: how sheets close (2026-12-21, Lukas)
+- Lukas: after Swap → New exercise the pop-up stayed up while the rest slid away. The form and the sheet under it were closed
+  separately, so iOS ran two animations after each other. "Make sure these types of bugs never happen again."
+- **The rules** (in `UI/Common/SheetFlow.swift`): one movement (only the lowest sheet that should go is closed, by whoever opened
+  it); what comes next opens when the old sheet has really gone, never after a guessed delay; a page keeps showing what it
+  showed while it slides away; a confirmation is attached to its own button. `SheetRulesTests` fails if the code breaks the first two.
+- Found by the same check and fixed: finishing a workout opened from History left the summary stuck behind it; the Finish sheet
+  turned into "Duration" while closing; removing a friend showed your own name on their page; "Delete?" bubbles pointed at the
+  top of the page instead of their button.
+- **Why a form can't be saved** now shows under the field it's about; it was the form's last row, behind the keyboard.
+
 ## Fully native app: the "100× faster" pass and where the ceiling is (2026-12-12, Lukas)
 Lukas asked for animation fluidity and performance at least 100× better, or proof that the ceiling is reached.
 - **Measured with a fixed benchmark** (`-perfScript <repeats>` with `-perfData 104 -perfLog 1`, `Model/PerfScript.swift`): the

@@ -1,10 +1,10 @@
-# Handoff: Training β (native SwiftUI app), next up: get it back on Lukas's phone
+# Handoff: Training β (native SwiftUI app), next up: hear how the bug-fix pass feels
 
-Updated 2026-12-19. The performance pass is done, merged and pushed (`779ca02`, 2026-12-12). `CLAUDE.md` and this file were
-updated on 2026-12-19 after an audit of the instruction files; check `git status` for whether that is committed yet.
+Updated 2026-12-21 after a bug-fix pass (next section), committed on `main` but **not pushed** unless `git status` says
+otherwise. The web half of it is v0.35.2.
 
-**Next session, first thing:** ask whether Training β opens on his phone. Its signature ran out on 14 Dec and auto-install
-has not managed to renew it since (next section). He may have pressed ▶ in Xcode himself; the log can't show that.
+**Next session, first thing:** ask whether Training β opens on his phone and whether Xcode is still signed in. The copy
+installed on 19 Dec runs out Tue 22 Dec 22:48, and on 20 Dec Xcode was signed out again ("Open: the app expired" below).
 
 He said "everything feels good" on 2026-12-12 about the fold, adding from the last page and the PR chips. He hasn't said how
 the speed-ups feel, and may not have had them on his phone yet. The web app is left alone for now (his choice, 2026-12-11).
@@ -17,7 +17,25 @@ reference for shared rules: when docs and code disagree, the code wins. `../dev/
 `../docs/DECISIONS.md` → "Performance (v0.26)" describe how the *web* app was made fast; the same ideas (index, caches, no work
 during gestures) apply here.
 
-## Open: the app expired and Xcode keeps signing out (2026-12-11 → 19)
+## Bug-fix pass: sheets that linger, "last time" with two workouts (2026-12-21)
+Rules and why: DECISIONS → "How sheets close" and "Last time is one workout's sets".
+- **Sheets:** the rules are at the top of `UI/Common/SheetFlow.swift` (with `Kept`, `WhileThere`, `logSheet`, `FormError`).
+  `SheetRulesTests` reads the source and fails on a sheet that closes itself *and* its opener, a new `asyncAfter`, or
+  `onAppear { dismiss() }`. A delay that isn't about sheets: raise the count in that test, on purpose.
+- **Exercise screen:** the add/swap sheet belongs to `LogView`, not to a page (`openAdd`); pages are identified by place, so a
+  swap crossfades instead of drawing both exercises over each other. `LogRoute.g` nil = the workout it was logged in.
+- **Shared rules:** `Store.lastTime` / `Store.sameSet` / `WorkoutSummary.Delta(from:to:)` = `lastTime` / `sameSet` / `deltaPct`
+  in app.js; the same cases run in both (`dev/test-shared.py`).
+- **Checked frame by frame:** swap (new and existing exercise), add from Today and from the last page, new exercise from the
+  Exercises tab and in a workout, finish from Today, from the exercise screen and via History, new plan, delete plan, delete
+  exercise. Each in light or dark, not all in both. **Not checked on screen:** the friends sheets (gift, accept, remove a
+  friend) and deleting an account, which need a signed-in account.
+- **Testing trap:** reading the accessibility tree (`inspect`, `read_screen`) while the exercise screen slides up makes its
+  pager land on page 1. Only the tool does this; wait until it has settled.
+
+## Open: the app expired and Xcode keeps signing out (2026-12-11 → 20)
+- **Latest:** renewed on 19 Dec (runs out Tue 22 Dec 22:48). The 20 Dec renewal failed with "No Accounts" again; Lukas was asked
+  to sign in to Xcode and press ▶.
 - **What happened:** from 11 Dec 17:21 every auto-install build failed with "No Accounts: Add a new account in Accounts
   settings": Xcode had no Apple ID. The copy on the phone expired 14 Dec 16:08 and stopped opening. His training is still
   on the phone; installing the same app again keeps it. Never delete the app to fix this.
@@ -205,7 +223,7 @@ swipe pages, untick / tick, pad up, typing, kg ↔ Reps) matches frame for frame
   (only commits on `main`; hooks aren't in git, so after a fresh clone run `dev/auto-install.sh --setup` again).
   Commits made another way (a merge, a rebase, `git pull`) don't run post-commit: re-run `--setup` to refresh the mirror
   (or just push to it, as the hook does: `git push --force "$HOME/Library/Application Support/TrainingAutoInstall/repo.git" main:main`).
-- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 79 unit tests pass (2026-12-12). Lukas has the project
+- Built and tested in the Simulator (iPhone 17, iOS 27.2, light and dark); 86 unit tests pass (2026-12-21). Lukas has the project
   open in Xcode with his Team set; ▶ still works for an instant install, otherwise auto-renew brings commits within ~4 days.
 - Pushing β work only publishes the `ios-native/` folder on GitHub Pages; it doesn't change the web app.
   Commit style: `native: <what>` + bullets. Pushing from this Mac works (HTTPS, token in the keychain).

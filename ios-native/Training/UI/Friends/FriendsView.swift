@@ -6,6 +6,7 @@ struct FriendsView: View {
     @Environment(Store.self) private var store
     @Environment(Cloud.self) private var cloud
     @State private var sheet: FriendsSheet?
+    @State private var added: Store.OpenRequest?      // from a gift: opens in Workouts once the gift has gone
     @State private var copied = false
 
     enum FriendsSheet: Identifiable {
@@ -48,13 +49,13 @@ struct FriendsView: View {
             .animation(Motion.soft, value: f.links)
             .animation(Motion.soft, value: f.giftsIn)
         }
-        .sheet(item: $sheet) { s in
+        .sheet(item: $sheet, onDismiss: { if let a = added { added = nil; store.tab = .workouts; store.openRequest = a } }) { s in
             switch s {
             case .me: ProfileView(linkId: nil).presentationDragIndicator(.visible)
             case .friend(let id): ProfileView(linkId: id).presentationDragIndicator(.visible)
             case .add: AddFriendSheet()
             case .accept(let id): AcceptFriendSheet(linkId: id)
-            case .gift(let id): GiftSheet(giftId: id)
+            case .gift(let id): GiftSheet(giftId: id) { added = $0; sheet = nil }
             case .signIn: SignInSheet()
             }
         }

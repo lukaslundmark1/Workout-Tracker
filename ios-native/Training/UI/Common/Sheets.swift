@@ -7,7 +7,7 @@ struct FinishSheet: View {
     @Environment(\.dismiss) private var dismiss
     let day: String
     let g: String                      // which workout on the day
-    var done: (Bool) -> Void
+    var done: (GroupKey?) -> Void      // finished: close this, then show that summary (nil: nothing logged)
     @Environment(\.popUpClose) private var popUpClose
     private func close() { if let popUpClose { popUpClose() } else { dismiss() } }
     @State private var wheels: Bool?          // the hour/minute wheels shown (open at first when changing a finished workout)
@@ -16,6 +16,7 @@ struct FinishSheet: View {
     @State private var m = 0
     @State private var ready = false
     @State private var contentH: CGFloat = 0
+    @State private var saved: Calc?           // what it showed when saved: it doesn't turn into Duration while it slides away
 
     private struct Calc {
         var editing: Bool, logged: [LoggedSet], unticked: [Store.Unticked], ok: [Store.Unticked]
@@ -37,7 +38,7 @@ struct FinishSheet: View {
     }
 
     var body: some View {
-        let c = calc()
+        let c = saved ?? calc()
         let logIt = logRest ?? !c.ok.isEmpty
         let nothing = c.logged.isEmpty && !(logIt && !c.ok.isEmpty)
         if popUpClose != nil {
@@ -175,6 +176,8 @@ struct FinishSheet: View {
     }
 
     private func save(_ c: Calc, _ logIt: Bool) {
+        guard saved == nil else { return }
+        saved = c
         let total = Double(h * 60 + m) * 60000
         var d = store.data
         d.days[day] = store.normalized(d.days[day] ?? store.virtualDay(day) ?? Day())
@@ -192,13 +195,10 @@ struct FinishSheet: View {
         store.padClose()
         store.clearPause(day, g)
         Motion.run { store.data = d }
-        if c.editing { Haptics.select(); close(); done(false); return }
+        if c.editing { Haptics.select(); close(); return }
         Haptics.success()
         store.rest = nil
-        close()
-        done(true)
-        // then the workout summary slides up (once this sheet, and the exercise screen if it was open, have gone)
-        if !store.groupSets(day, g).isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { store.summaryFor = GroupKey(k: day, g: g) } }
+        done(store.groupSets(day, g).isEmpty ? nil : GroupKey(k: day, g: g))
     }
 }
 
@@ -210,19 +210,16 @@ struct AddSheet: View {
     var exercisesOnly = false
     var group = otherGroup                       // where an exercise goes: Other exercises, or a workout on the day
     var swapping: String? = nil                  // the exercise being swapped out
-    var onAdded: (String?) -> Void = { _ in }    // the exercise added (nil for a workout)
+    var added: (String?) -> Void                 // the exercise added (nil for a workout); closes this
     @State private var mode = 0
     @State private var query = ""
     @State private var browsing = false
     @State private var creating = false
 
-    private func put(_ exId: String) {
+    private func add(_ exId: String) {
         if let old = swapping { Motion.run { store.swapExercise(old, for: exId, group: group, on: day) } }
         else { Motion.run { store.addExercise(exId, to: day, group: group) } }
-    }
-    private func add(_ exId: String) {
-        put(exId)
-        dismiss(); onAdded(exId)
+        added(exId)
     }
 
     var body: some View {
@@ -236,7 +233,7 @@ struct AddSheet: View {
                     ForEach(list) { w in
                         Button {
                             Motion.run { store.addWorkout(w.id, to: day) }
-                            dismiss(); onAdded(nil)
+                            added(nil)
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -304,10 +301,10 @@ struct AddSheet: View {
         .sheetColors()   // half height: the pop-up shade keeps its edge visible over the dimmed page
         .presentationDetents([.medium, .large])
         .sheet(isPresented: $browsing) {
-            LibraryView(mode: .day(day, group), query: query, choose: { put($0) }) { id in dismiss(); onAdded(id) }
+            LibraryView(mode: .day(day, group), query: query, picked: add)
         }
         .sheet(isPresented: $creating) {
-            ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespacesAndNewlines))) { id in add(id) }
+            ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespacesAndNewlines)), saved: add)
         }
         .onAppear { if exercisesOnly || store.data.workouts.isEmpty { mode = 1 } }
     }
@@ -427,6 +424,14 @@ struct SettingsView: View {
                         ShareLink(item: url) { Text("Export backup") }
                     }
                     Button("Import backup") { importError = ""; picking = true }
+                        .confirmationDialog("Replace everything with this backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
+                            Button("Replace everything", role: .destructive) {
+                                if let d = pending { store.importBackup(d); Haptics.success(); exportURL = store.exportBackupFile() }
+                                pending = nil
+                            }
+                        } message: {
+                            if let d = pending { Text("\(Fmt.plural(d.exercises.count, "exercise")), \(Fmt.plural(d.sets.count, "set")) and \(Fmt.plural(d.workouts.count, "workout"))." + (signedIn ? " This also replaces what's in your account." : "")) }
+                        }
                 } header: { Text("Data") } footer: {
                     Text(!importError.isEmpty ? importError
                          : signedIn ? "Your workouts are backed up to your account and synced between your devices. Importing a backup replaces everything, in your account too."
@@ -436,6 +441,9 @@ struct SettingsView: View {
                 if !signedIn && UserDefaults.standard.string(forKey: Store.ownerKey) == nil {
                     Section {
                         Button("Start over with the sample data", role: .destructive) { Haptics.warn(); confirmReset = true }
+                            .confirmationDialog("Replace everything on this phone with the sample data?", isPresented: $confirmReset, titleVisibility: .visible) {
+                                Button("Start over", role: .destructive) { store.resetSampleData(); exportURL = store.exportBackupFile() }
+                            }
                     } footer: {
                         Text("Puts the made-up sample training back, to try things out. It stays on this phone: signing in starts from your account's own training.")
                     }
@@ -450,9 +458,6 @@ struct SettingsView: View {
             }
             .modifier(RestRoom())
             .navigationTitle("Settings")
-            .confirmationDialog("Replace everything on this phone with the sample data?", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("Start over", role: .destructive) { store.resetSampleData(); exportURL = store.exportBackupFile() }
-            }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { result in
                 guard case .success(let url) = result else { return }
                 let ok = url.startAccessingSecurityScopedResource()
@@ -462,14 +467,6 @@ struct SettingsView: View {
                 } else {
                     Haptics.error(); importError = "That file isn't a Training backup."
                 }
-            }
-            .confirmationDialog("Replace everything with this backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
-                Button("Replace everything", role: .destructive) {
-                    if let d = pending { store.importBackup(d); Haptics.success(); exportURL = store.exportBackupFile() }
-                    pending = nil
-                }
-            } message: {
-                if let d = pending { Text("\(Fmt.plural(d.exercises.count, "exercise")), \(Fmt.plural(d.sets.count, "set")) and \(Fmt.plural(d.workouts.count, "workout"))." + (signedIn ? " This also replaces what's in your account." : "")) }
             }
             .onChange(of: store.data.settings.units) { Haptics.select() }
             .onChange(of: store.data.settings.theme) { Haptics.select() }

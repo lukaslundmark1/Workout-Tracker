@@ -7,6 +7,7 @@ struct WorkoutsView: View {
     @State private var openPlan: Ident?
     @State private var editWorkout: WorkoutDraft?
     @State private var editPlan: PlanDraft?
+    @State private var made: Ident?          // a new plan, opens once its editor has gone
 
     var body: some View {
         let _ = Perf.body("WorkoutsView")
@@ -29,7 +30,9 @@ struct WorkoutsView: View {
         }
         .sheet(item: $openPlan) { p in PlanView(planId: p.id).presentationDragIndicator(.visible) }
         .sheet(item: $editWorkout) { d in WorkoutEditor(draft: d) }
-        .sheet(item: $editPlan) { d in PlanEditor(draft: d) { id in if let id { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { openPlan = Ident(id: id) } } } }
+        .sheet(item: $editPlan, onDismiss: { if let m = made { made = nil; openPlan = m } }) { d in
+            PlanEditor(draft: d) { id in made = id.map { Ident(id: $0) }; editPlan = nil }
+        }
         .onChange(of: store.openRequest, initial: true) { _, r in openRequested(r) }
     }
 

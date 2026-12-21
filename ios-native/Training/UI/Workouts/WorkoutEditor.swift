@@ -28,7 +28,7 @@ struct WorkoutEditor: View {
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onChange(of: draft.name) { error = "" }
-                }
+                } footer: { FormError(text: error) }
                 Section("Exercises") {
                     ForEach(Array(draft.items.enumerated()), id: \.element.exId) { i, it in
                         Button { setsFor = i } label: {
@@ -43,9 +43,6 @@ struct WorkoutEditor: View {
                         .foregroundStyle(Color.tint)
                         .deleteDisabled(true).moveDisabled(true)
                 }
-                if !error.isEmpty {
-                    Section { Text(error).foregroundStyle(Color.red) }.listRowBackground(Color.clear)
-                }
                 if !draft.items.isEmpty {
                     Section {
                         Button { Haptics.select(); sending = true } label: { Label("Send to a friend", systemImage: "paperplane") }
@@ -54,6 +51,12 @@ struct WorkoutEditor: View {
                 if draft.workoutId != nil {
                     Section {
                         Button("Delete Workout", role: .destructive) { Haptics.warn(); confirmDelete = true }
+                            .confirmationDialog(deleteTitle, isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete Workout", role: .destructive) {
+                                    if let id = draft.workoutId { Motion.run { store.deleteWorkout(id) } }
+                                    Haptics.impact(); dismiss()
+                                }
+                            }
                     }
                 }
             }
@@ -66,12 +69,6 @@ struct WorkoutEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { save() } label: { Image(systemName: "checkmark") }.accessibilityLabel("Save")
-                }
-            }
-            .confirmationDialog(deleteTitle, isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete Workout", role: .destructive) {
-                    if let id = draft.workoutId { Motion.run { store.deleteWorkout(id) } }
-                    Haptics.impact(); dismiss()
                 }
             }
         }
@@ -153,6 +150,7 @@ struct AddToWorkoutSheet: View {
     @State private var picked: Ident?
     @State private var sets = 3
     @State private var creating = false
+    @State private var made: Ident?          // a new exercise: on to its sets once the form has gone
 
     var body: some View {
         NavigationStack {
@@ -184,10 +182,10 @@ struct AddToWorkoutSheet: View {
                     Button(role: .cancel) { dismiss() } label: { Image(systemName: "xmark") }
                 }
             }
-            .sheet(isPresented: $creating) {
+            .sheet(isPresented: $creating, onDismiss: { if let m = made { made = nil; picked = m } }) {
                 ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespacesAndNewlines))) { id in
                     sets = store.data.settings.defaultSets
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { picked = Ident(id: id) }
+                    made = Ident(id: id); creating = false
                 }
             }
             .navigationDestination(item: $picked) { p in

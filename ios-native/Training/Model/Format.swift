@@ -147,7 +147,7 @@ enum Fmt {
 }
 
 /// Units: weights are always stored in kg, shown and typed in the unit chosen in Settings.
-struct Units {
+nonisolated struct Units {
     static let LB = 2.20462262
     var imperial: Bool
     var u: String { imperial ? "lb" : "kg" }

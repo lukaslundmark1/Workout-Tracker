@@ -19,11 +19,9 @@ struct PlanView: View {
     @State private var sending = false
 
     var body: some View {
-        NavigationStack {
-            if let p = store.planById(planId) { content(p) } else { Color.clear.onAppear { dismiss() } }
-        }
+        WhileThere(store.planById(planId)) { p in NavigationStack { content(p) } }
         .pageColors()
-        .sheet(item: $editing) { d in PlanEditor(draft: d) { id in if id == nil { dismiss() } } }
+        .sheet(item: $editing) { d in PlanEditor(draft: d) { _ in dismiss() } }
         .sheet(isPresented: $starting) { PlanStartSheet(planId: planId) }
         .sheet(isPresented: $sending) { if let p = store.planById(planId) { SendToSheet(item: .plan(p)) } }
     }
@@ -60,6 +58,9 @@ struct PlanView: View {
                 }
                 Section {
                     Button("End plan", role: .destructive) { Haptics.warn(); confirmEnd = true }
+                        .confirmationDialog("End \(p.name)?", isPresented: $confirmEnd, titleVisibility: .visible) {
+                            Button("End plan", role: .destructive) { Haptics.impact(); Motion.run { store.endPlan() } }
+                        } message: { Text("Days you've already trained are kept; the planned days ahead disappear.") }
                 }
             } else {
                 Section {
@@ -83,9 +84,6 @@ struct PlanView: View {
                 Button("Edit") { editing = PlanDraft(planId: p.id, name: p.name, weeks: p.weeks, days: p.days) }
             }
         }
-        .confirmationDialog("End \(p.name)?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End plan", role: .destructive) { Haptics.impact(); Motion.run { store.endPlan() } }
-        } message: { Text("Days you've already trained are kept; the planned days ahead disappear.") }
     }
 
     private func comingRow(_ k: String) -> some View {
@@ -111,7 +109,7 @@ struct PlanEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State var draft: PlanDraft
-    var done: (String?) -> Void            // the saved plan's id; nil when it was deleted
+    var done: (String?) -> Void            // a new plan's id, or nil when it was deleted; closes this
     @State private var error = ""
     @State private var dayPick: DayPick?
     @State private var confirmDelete = false
@@ -128,7 +126,7 @@ struct PlanEditor: View {
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .onChange(of: draft.name) { error = "" }
-                }
+                } footer: { FormError(text: error) }
                 Section {
                     ForEach(Array(draft.days.enumerated()), id: \.offset) { i, d in
                         let w = d.workoutId.flatMap(store.woById)
@@ -162,11 +160,16 @@ struct PlanEditor: View {
                     }
                     .deleteDisabled(true)
                 }
-                if !error.isEmpty {
-                    Section { Text(error).foregroundStyle(Color.red) }.listRowBackground(Color.clear)
-                }
                 if draft.planId != nil {
-                    Section { Button("Delete Plan", role: .destructive) { Haptics.warn(); confirmDelete = true } }
+                    Section {
+                        Button("Delete Plan", role: .destructive) { Haptics.warn(); confirmDelete = true }
+                            .confirmationDialog("Delete this plan?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                                Button("Delete Plan", role: .destructive) {
+                                    if let id = draft.planId { Motion.run { store.deletePlan(id) } }
+                                    Haptics.impact(); done(nil)
+                                }
+                            }
+                    }
                 }
             }
             .environment(\.editMode, .constant(.active))
@@ -179,12 +182,6 @@ struct PlanEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { save() } label: { Image(systemName: "checkmark") }.accessibilityLabel("Save")
-                }
-            }
-            .confirmationDialog("Delete this plan?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete Plan", role: .destructive) {
-                    if let id = draft.planId { Motion.run { store.deletePlan(id) } }
-                    Haptics.impact(); dismiss(); done(nil)
                 }
             }
         }
@@ -203,11 +200,9 @@ struct PlanEditor: View {
 
     private func save() {
         let r = store.savePlan(id: draft.planId, name: draft.name, weeks: draft.weeks, days: draft.days)
-        if let e = r.error { Haptics.error(); Motion.run { error = e }; if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { nameFocused = true }; return }
+        if let e = r.error { Haptics.error(); Motion.run { error = e }; nameFocused = draft.name.trimmingCharacters(in: .whitespaces).isEmpty; return }
         Haptics.success()
-        let isNew = draft.planId == nil
-        dismiss()
-        if isNew { done(r.id) }
+        if draft.planId == nil { done(r.id) } else { dismiss() }
     }
 }
 
