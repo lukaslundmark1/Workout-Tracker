@@ -12,8 +12,10 @@ results; when docs and code disagree, the code wins.
 leave only a rule here, if there is one.
 
 ## Where things stand (2026-12-23)
-- Everything is committed and pushed. The last work was the bug-fix pass of 21 Dec (sheets closing in one movement, last time per
-  workout), web v0.35.2 live. 86 unit tests pass (iOS 27.2 Simulator).
+- The last work was removing muscle groups and equipment from the screens (23 Dec, DECISIONS → "No muscle groups or equipment on
+  screen"): **committed, not pushed**, waiting for Lukas to try it. Before it: the bug-fix pass of 21 Dec, pushed, web v0.35.2 live.
+  87 unit tests pass (iOS 27.2 Simulator).
+- **Next after his OK:** the same change in the web app, as its own release (that entry says what differs there).
 - **On his phone:** `bc0a22b`, installed 21 Dec, opens until **Mon 28 Dec 22:21**. It should renew itself from 25 Dec on.
 - **Next session, first thing:** check that it did (`log.txt`, below), and ask how the bug-fix pass feels (Swap → New exercise,
   finishing a workout).
@@ -77,7 +79,8 @@ leave only a rule here, if there is one.
 - `.frame(minHeight:)` stretches content (feedback loop when measuring it), and `scrollTo(y:)` already counts the bottom inset.
 - A lazy list needs `scrollPosition(id:)` for its start position. Reading `@Environment` outside `body` crashes.
 
-**Removed at his request, don't bring back:** the "New personal record" pop-up, Can't make it today / Move back a day / Undo move /
+**Removed at his request, don't bring back:** muscle group and equipment on screen (the data stays; `Library.search` uses it), the
+"New personal record" pop-up, Can't make it today / Move back a day / Undo move /
 Do it today, black sheets in dark mode. He chose to keep the red trash on every Today row and the floating rest pill.
 
 ## Known and left as is

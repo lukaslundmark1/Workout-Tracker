@@ -3,6 +3,15 @@
 Moved here word for word from `HANDOFF.md` on 2026-12-23. **It describes how things were when each part was written**: what's true now is in
 `HANDOFF.md`, and the code wins. Search it (`grep -n`) for the area you're changing; new finished work goes on top.
 
+## No muscle groups or equipment on screen (2026-12-23)
+Choices and why: DECISIONS → "No muscle groups or equipment on screen".
+- Gone: the two chip rows in `LibraryView`, both sections in `ExerciseForm`, the grey line in `LibRow`, and the code only they used
+  (`Chips`, `ChipButton`, `FlowLayout`, `Library.sub`, `ExerciseForm.Preset`; the form now takes `name:`).
+- `Library.search` (database screen only) also matches muscle group and equipment. The five suggestions on the Exercises tab and in
+  the Add sheet still match names only. `saveExercise` no longer touches `muscle` / `equip`.
+- Checked in the Simulator: the database (dark), searching "chest" (light), the new-exercise form (both). Not opened: the form from
+  the workout editor and the Add sheet (same view).
+
 ## Bug-fix pass: sheets that linger, "last time" with two workouts (2026-12-21)
 Rules and why: DECISIONS → "How sheets close" and "Last time is one workout's sets".
 - **Sheets:** the rules are at the top of `UI/Common/SheetFlow.swift` (with `Kept`, `WhileThere`, `logSheet`, `FormError`).

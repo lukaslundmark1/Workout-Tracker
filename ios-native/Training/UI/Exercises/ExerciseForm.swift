@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// New / Edit Exercise: name, muscle group, equipment, instructions, note, video, Delete.
+/// New / Edit Exercise: name, instructions, note, video, Delete.
 struct ExerciseForm: View {
-    struct Preset { var name = "", muscle = "", equip = "" }
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let exId: String?
-    var preset = Preset()
+    var name = ""                              // what a new one starts with
     var saved: ((String) -> Void)? = nil       // a new exercise; closes this
     var deleted: (() -> Void)? = nil           // closes this
     @State private var kept = Kept<Exercise>()
@@ -27,8 +26,6 @@ struct ExerciseForm: View {
                         .focused($nameFocused)
                         .onChange(of: f.name) { error = "" }
                 } footer: { if error != Store.badVideo { FormError(text: error) } }
-                Section("Muscle group") { chips(Library.muscles, $f.muscle) }
-                Section("Equipment") { chips(Library.equipment, $f.equip) }
                 Section { TextField("Setup, cues, things to remember…", text: $f.instructions, axis: .vertical).lineLimit(3...8) }
                     header: { optional("Instructions", "optional") }
                 Section {
@@ -72,10 +69,10 @@ struct ExerciseForm: View {
             guard !loaded else { return }
             loaded = true
             if let ex {
-                f = .init(name: ex.name, muscle: ex.muscle ?? "", equip: ex.equip ?? "", instructions: ex.instructions, note: ex.note ?? "", video: ex.video)
+                f = .init(name: ex.name, instructions: ex.instructions, note: ex.note ?? "", video: ex.video)
             } else {
-                f = .init(name: preset.name, muscle: preset.muscle, equip: preset.equip)
-                if preset.name.isEmpty { nameFocused = true }
+                f = .init(name: name)
+                if name.isEmpty { nameFocused = true }
             }
         }
     }
@@ -87,14 +84,6 @@ struct ExerciseForm: View {
     }
     private func optional(_ title: String, _ hint: String) -> some View {
         Text("\(title)\(Text(" · \(hint)").foregroundStyle(Color.label3))")
-    }
-    private func chips(_ options: [(key: String, name: String)], _ sel: Binding<String>) -> some View {
-        FlowLayout(spacing: 8) {
-            ForEach(options, id: \.key) { o in
-                ChipButton(title: o.name, on: sel.wrappedValue == o.key) { sel.wrappedValue = sel.wrappedValue == o.key ? "" : o.key }
-            }
-        }
-        .padding(.vertical, 4)
     }
     private func save() {
         let r = store.saveExercise(id: exId, f)

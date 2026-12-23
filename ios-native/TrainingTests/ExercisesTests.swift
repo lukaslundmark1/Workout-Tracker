@@ -22,8 +22,23 @@ final class ExercisesTests: XCTestCase {
         XCTAssertEqual(Library.builtin.count, 130)
         XCTAssertEqual(Library.builtin.first?.id, "b:benchpress")
         XCTAssertEqual(Library.byName("farmer's carry")?.id, "b:farmerscarry")
-        XCTAssertEqual(Library.sub(Library.byName("Cable fly")!), "Chest · Cable")
         XCTAssertEqual(Set(Library.builtin.map(\.id)).count, 130, "ids are unique")
+    }
+
+    func testDatabaseSearch() {
+        func names(_ q: String) -> [String] { Library.search(q).map(\.name) }
+        XCTAssertEqual(names(" "), Library.all.map(\.name), "nothing typed = everything, A–Z")
+        XCTAssertEqual(names("!"), [])
+        XCTAssertEqual(names("zzz"), [])
+        // every exercise a chip used to show is still found by its word, names first
+        for (k, n) in Library.muscles { XCTAssertTrue(Set(Library.builtin.filter { $0.muscle == k }.map(\.name)).isSubset(of: names(n)), n) }
+        for (k, n) in Library.equipment { XCTAssertTrue(Set(Library.builtin.filter { $0.equip == k }.map(\.name)).isSubset(of: names(n)), n) }
+        let chest = names("chest")
+        XCTAssertEqual(Array(chest.prefix(2)), ["Chest-supported dumbbell row", "Machine chest press"])
+        XCTAssertTrue(chest.contains("Bench press"))
+        // several words narrow it down; short text only looks at names
+        XCTAssertEqual(Set(names("glutes machine")), ["Machine hip thrust", "Hip abduction", "Glute kickback machine"])
+        XCTAssertTrue(names("ba").allSatisfy { Library.norm($0).contains("ba") })
     }
 
     func testLinkingAndAddingFromTheDatabase() {
@@ -45,12 +60,15 @@ final class ExercisesTests: XCTestCase {
         XCTAssertEqual(s.saveExercise(id: nil, .init(name: " ")).error, "Give the exercise a name.")
         XCTAssertEqual(s.saveExercise(id: nil, .init(name: "bench PRESS")).error, "An exercise with that name already exists.")
         XCTAssertEqual(s.saveExercise(id: nil, .init(name: "Pause bench", video: "https://vimeo.com/1")).error, "That doesn't look like a YouTube link.")
-        let r = s.saveExercise(id: nil, .init(name: "Pause bench", muscle: "chest", note: "  2 s pause  ", video: "https://youtu.be/dQw4w9WgXcQ"))
+        let r = s.saveExercise(id: nil, .init(name: "Pause bench", note: "  2 s pause  ", video: "https://youtu.be/dQw4w9WgXcQ"))
         XCTAssertNil(r.error)
         XCTAssertEqual(s.exById(r.id!)?.note, "2 s pause")
         // renaming a database exercise makes it your own variation (no longer linked)
-        XCTAssertNil(s.saveExercise(id: "a", .init(name: "Bench press, wide", muscle: "chest", equip: "barbell")).error)
+        XCTAssertNil(s.saveExercise(id: "a", .init(name: "Bench press, wide")).error)
         XCTAssertNil(s.exById("a")?.lib)
+        // the form doesn't show them, but editing keeps the muscle group and equipment (the web app and friends still read them)
+        XCTAssertEqual(s.exById("a")?.muscle, "chest")
+        XCTAssertEqual(s.exById("a")?.equip, "barbell")
     }
 
     func testDeleteExerciseTakesItOutEverywhere() {

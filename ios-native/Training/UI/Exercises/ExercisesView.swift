@@ -62,7 +62,7 @@ extension ExercisesView {
     }
 }
 
-/// A database row: name, "Chest · Barbell", and + (or "In your list" / "Added").
+/// A database row: name and + (or "In your list" / "Added").
 struct LibRow: View {
     enum State { case add, inList, added }
     let x: LibEntry
@@ -71,10 +71,7 @@ struct LibRow: View {
     var body: some View {
         Button { if state == .add { tap() } } label: {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(x.name).foregroundStyle(Color.primary)
-                    Text(Library.sub(x)).font(.system(size: 15)).foregroundStyle(Color.label2)
-                }
+                Text(x.name).foregroundStyle(Color.primary)
                 Spacer()
                 switch state {
                 case .add:
@@ -84,13 +81,14 @@ struct LibRow: View {
                 case .added: Text("Added").foregroundStyle(Color.label2)
                 }
             }
+            .frame(minHeight: 28)       // as tall with "In your list" as with the +, so a row doesn't shrink when you add it
             .contentShape(Rectangle())
         }
         .disabled(state != .add)
     }
 }
 
-/// The exercise database: search, muscle group and equipment filters, Create your own.
+/// The exercise database: search (a body part or equipment finds exercises too), Create your own.
 /// mode .list adds to your exercises as you tap them; .day hands back the one you tap. Both hand back one you create.
 struct LibraryView: View {
     enum Mode { case list, day(String, String) }   // day: the day and the group an exercise goes in
@@ -99,13 +97,10 @@ struct LibraryView: View {
     let mode: Mode
     @State var query: String
     var picked: (String) -> Void                    // closes this
-    @State private var muscle = ""
-    @State private var equip = ""
     @State private var creating = false
 
     var body: some View {
-        let term = Library.norm(query)
-        let list = Library.all.filter { (term.isEmpty || Library.norm($0.name).contains(term)) && (muscle.isEmpty || $0.muscle == muscle) && (equip.isEmpty || $0.equip == equip) }
+        let list = Library.search(query)
         NavigationStack {
             List {
                 Section {
@@ -129,14 +124,6 @@ struct LibraryView: View {
             }
             .listSectionSpacing(12)
             .contentMargins(.top, 8, for: .scrollContent)
-            // filters stay put under the search field and run edge to edge while you scroll them
-            .safeAreaBar(edge: .top) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Chips(options: Library.muscles, selected: $muscle)
-                    Chips(options: Library.equipment, selected: $equip)
-                }
-                .padding(.bottom, 6)
-            }
             .animation(Motion.soft, value: list.map(\.id))
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search exercises")
             .navigationTitle("Exercise database")
@@ -150,7 +137,7 @@ struct LibraryView: View {
         }
         .pageColors()
         .sheet(isPresented: $creating) {
-            ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespaces), muscle: muscle, equip: equip), saved: picked)
+            ExerciseForm(exId: nil, name: query.trimmingCharacters(in: .whitespaces), saved: picked)
         }
     }
 
@@ -158,60 +145,5 @@ struct LibraryView: View {
         guard let mine = store.mineFor(x) else { return .add }
         if case .day(let k, let g) = mode { return store.dayOf(k).items.contains { $0.exId == mine.id && $0.w == g } ? .added : .add }
         return .inList
-    }
-}
-
-/// A row of filter chips (tap again to clear).
-struct Chips: View {
-    let options: [(key: String, name: String)]
-    @Binding var selected: String
-    var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(options, id: \.key) { o in ChipButton(title: o.name, on: selected == o.key) { selected = selected == o.key ? "" : o.key } }
-            }
-            .padding(.horizontal, 16)       // lines up with the search field
-        }
-        .scrollIndicators(.hidden)
-    }
-}
-
-struct ChipButton: View {
-    let title: String
-    let on: Bool
-    var action: () -> Void
-    var body: some View {
-        Button { Haptics.select(); Motion.run(Motion.soft) { action() } } label: {
-            Text(title).font(.system(size: 15, weight: .medium))
-                .foregroundStyle(on ? Color.white : Color.primary)
-                .padding(.horizontal, 14).frame(height: 34)
-                .background(on ? Color.tint : Color.fill, in: Capsule())
-        }
-        .buttonStyle(PressStyle(scale: 0.92))
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// Chips that wrap onto more lines (the exercise form).
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
-        for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
-            if x > 0 && x + z.width > w { x = 0; y += row + spacing; row = 0 }
-            x += z.width + spacing; row = max(row, z.height); maxX = max(maxX, x - spacing)
-        }
-        return CGSize(width: min(maxX, w), height: y + row)
-    }
-    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = b.minX, y = b.minY, row: CGFloat = 0
-        for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
-            if x > b.minX && x + z.width > b.maxX { x = b.minX; y += row + spacing; row = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
-            x += z.width + spacing; row = max(row, z.height)
-        }
     }
 }

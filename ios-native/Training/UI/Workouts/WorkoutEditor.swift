@@ -183,7 +183,7 @@ struct AddToWorkoutSheet: View {
                 }
             }
             .sheet(isPresented: $creating, onDismiss: { if let m = made { made = nil; picked = m } }) {
-                ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespacesAndNewlines))) { id in
+                ExerciseForm(exId: nil, name: query.trimmingCharacters(in: .whitespacesAndNewlines)) { id in
                     sets = store.data.settings.defaultSets
                     made = Ident(id: id); creating = false
                 }

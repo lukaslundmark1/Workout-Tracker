@@ -304,7 +304,7 @@ struct AddSheet: View {
             LibraryView(mode: .day(day, group), query: query, picked: add)
         }
         .sheet(isPresented: $creating) {
-            ExerciseForm(exId: nil, preset: .init(name: query.trimmingCharacters(in: .whitespacesAndNewlines)), saved: add)
+            ExerciseForm(exId: nil, name: query.trimmingCharacters(in: .whitespacesAndNewlines), saved: add)
         }
         .onAppear { if exercisesOnly || store.data.workouts.isEmpty { mode = 1 } }
     }

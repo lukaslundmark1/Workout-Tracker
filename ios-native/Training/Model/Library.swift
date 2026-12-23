@@ -20,7 +20,22 @@ nonisolated enum Library {
     static func equipName(_ k: String?) -> String { equipment.first { $0.key == k }?.name ?? "" }
     /// "Bench press" → "benchpress" (how names are compared and how built-in ids are made)
     static func norm(_ s: String) -> String { String(s.lowercased().unicodeScalars.filter { ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") }.map(Character.init)) }
-    static func sub(_ x: LibEntry) -> String { [muscleName(x.muscle), equipName(x.equip)].filter { !$0.isEmpty }.joined(separator: " · ") }
+    /// The database screen's search. Names with the text in them come first, then exercises where every word is in the name or
+    /// starts a word of the muscle group or equipment ("chest", "legs machine"). Those are never shown, only searched (2026-12-23).
+    static func search(_ query: String) -> [LibEntry] {
+        let term = norm(query), list = all
+        if term.isEmpty { return query.allSatisfy(\.isWhitespace) ? list : [] }
+        let words = query.split(whereSeparator: \.isWhitespace).map { norm(String($0)) }.filter { !$0.isEmpty }
+        var named: [LibEntry] = [], tagged: [LibEntry] = []
+        for x in list {
+            let name = norm(x.name)
+            if name.contains(term) { named.append(x); continue }
+            let tags = "\(muscleName(x.muscle)) \(equipName(x.equip))".lowercased().split(separator: " ")
+            // one or two letters start too many tags to mean one
+            if words.allSatisfy({ w in name.contains(w) || (w.count >= 3 && tags.contains { $0.hasPrefix(w) }) }) { tagged.append(x) }
+        }
+        return named + tagged
+    }
 
     static let raw = """
 Bench press|chest|barbell
@@ -251,9 +266,9 @@ extension Store {
         if changed { data = d }
     }
 
-    struct ExerciseFields { var name = "", muscle = "", equip = "", instructions = "", note = "", video = "" }
+    struct ExerciseFields { var name = "", instructions = "", note = "", video = "" }
 
-    /// New / Edit Exercise. Returns (error, id).
+    /// New / Edit Exercise. Returns (error, id). Leaves muscle group and equipment as they are (not in the form, still in the data).
     static let badVideo = "That doesn't look like a YouTube link."
     func saveExercise(id: String?, _ f: ExerciseFields) -> (error: String?, id: String?) {
         let name = String(f.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
@@ -269,8 +284,6 @@ extension Store {
         d.exercises[i].name = name
         d.exercises[i].instructions = String(f.instructions.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         d.exercises[i].video = video
-        d.exercises[i].muscle = f.muscle
-        d.exercises[i].equip = f.equip
         let note = String(f.note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Clean.noteMax))
         d.exercises[i].note = note.isEmpty ? nil : note
         if let linked, Library.norm(name) != Library.norm(linked.name) { d.exercises[i].lib = nil }   // renamed into your own variation

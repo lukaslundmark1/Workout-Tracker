@@ -30,8 +30,7 @@ The web app and the current iPhone app (`../native`) are untouched.
   (rotation of workouts and rest days, length); the plan screen shows the rotation with Up next, the next 10 days
   (tap one to open it in Today), Start plan (date and starting day) and End plan. Editors and the plan screen slide up.
 - **Exercises tab:** search and Add exercise at the top, then your exercises (while searching, matches from the database too), the exercise database
-  (130 built-in, muscle group and equipment filters, Create your own), the exercise form (name, muscle group, equipment,
-  instructions, note, video, Delete), and each exercise's page: progress chart (Swift Charts; Est. 1RM / Heaviest /
+  (130 built-in, search also finds body parts and equipment, Create your own), the exercise form (name, instructions, note, video, Delete), and each exercise's page: progress chart (Swift Charts; Est. 1RM / Heaviest /
   Volume / Reps; 3M / 6M / 1Y / All; drag across it to read any session), note, instructions, history with PRs. "Last time" on the exercise
   screen opens the same chart and history. Today's Add sheet can browse the database and make a new exercise.
 - **Sign in and sync:** Settings → "Sign in to back up and sync" (email + password, Create account, Forgot password?).
