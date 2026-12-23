@@ -294,6 +294,15 @@ JS = r"""(() => {
   fresh({ exercises: [{ id: 'a', name: 'A' }], days: { [K]: { items: [{ exId: 'a', sets: 1, w: '' }], workouts: [], sessions: { '': { start: 1 } }, session: { start: 1 } } },
           sets: [{ id: 'v1', exId: 'a', date: K, slot: 0, weight: 50, reps: 5, ts: 3, w: '', v: ['local:x'] }] });
   toggleSet(K, 0, 0); toggleSet(K, 0, 0);
+  // testDatabaseSearch (ExercisesTests, v0.36)
+  const found = q => libSearch(q).map(x => x.name);
+  eq('search: nothing typed = everything', found(' '), libAll().map(x => x.name));
+  eq('search: no letters or digits', [found('!'), found('zzz')], [[], []]);
+  for (const [k, n] of MUSCLES) eq('search: ' + n, LIB_BUILTIN.filter(x => x.muscle === k && !found(n).includes(x.name)), []);
+  for (const [k, n] of EQUIP) eq('search: ' + n, LIB_BUILTIN.filter(x => x.equip === k && !found(n).includes(x.name)), []);
+  eq('search: names first', [found('chest').slice(0, 2), found('chest').includes('Bench press')], [['Chest-supported dumbbell row', 'Machine chest press'], true]);
+  eq('search: several words', found('glutes machine').sort(), ['Glute kickback machine', 'Hip abduction', 'Machine hip thrust']);
+  eq('search: short text only looks at names', found('ba').every(n => normName(n).includes('ba')), true);
   eq('videos: untick + tick again keeps them', data.sets[0] && data.sets[0].v, ['local:x']);
   return out;
 })()"""

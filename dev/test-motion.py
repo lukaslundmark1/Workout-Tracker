@@ -1,6 +1,6 @@
 # Motion regressions Lukas found on his iPhone (v0.30):
 #  1. after switching tabs, opening a screen must still slide up (a leftover tab animation used to make it instant)
-#  2. tapping a chip inside an open sheet must not replay its slide-in or jump it back to the top
+#  2. redrawing an open sheet (after a tap in it) must not replay its slide-in or jump it back to the top
 # Usage: python3 dev/test-motion.py [port]   (serve the repo first)
 import asyncio, sys
 from playwright.async_api import async_playwright
@@ -19,9 +19,10 @@ async def main():
         tops = await pg.evaluate(SLIDE)
         print('slide-up after switching tabs:', 'ok' if max(tops) > 200 else f'INSTANT {tops}')
         await pg.evaluate("go('day'); state.tab='exercises'; go('eList'); openSheet({type:'exForm', exId:null, name:''})"); await pg.wait_for_timeout(900)
+        await pg.set_viewport_size({'width': 390, 'height': 480}); await pg.wait_for_timeout(100)   # short, so the sheet scrolls
         await pg.evaluate("document.querySelector('#sheet .sheet').scrollTop = 160")
-        await pg.click('[data-fe="barbell"]'); await pg.wait_for_timeout(40)
+        await pg.evaluate("renderSheet()"); await pg.wait_for_timeout(40)
         r = await pg.evaluate("(()=>{const s=document.querySelector('#sheet .sheet'); return [s.scrollTop, getComputedStyle(s).animationName]})()")
-        print('sheet after tapping a chip:', 'ok' if r == [160, 'none'] else f'JUMPED scroll={r[0]} animation={r[1]}')
+        print('sheet after a redraw:', 'ok' if r == [160, 'none'] else f'JUMPED scroll={r[0]} animation={r[1]}')
         print('errors', errs); await b.close()
 asyncio.run(main())

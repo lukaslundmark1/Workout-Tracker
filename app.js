@@ -2075,7 +2075,7 @@ function renderPicker() {
       ${fromLib.length ? `<div class="section">From the database</div><div class="group">${fromLib.map(x => libRowHTML(x, 'day')).join('')}</div>` : ''}`;
     results.querySelectorAll('[data-id]').forEach(b => b.onclick = () => addExerciseToDay(b.dataset.id));
     wireLibRows(results, 'day', draw);
-    results.querySelector('[data-browse]').onclick = () => go('lib', { libBack: 'picker', libEdit: false, libFilter: { q: q.value.trim(), muscle: '', equip: '' } });
+    results.querySelector('[data-browse]').onclick = () => go('lib', { libBack: 'picker', libEdit: false, libFilter: { q: q.value.trim() } });
     results.querySelector('[data-new]').onclick = () => openSheet({ type: 'exForm', exId: null, name: q.value.trim(), onSave: id => addExerciseToDay(id) });
   };
   q.oninput = draw;
@@ -2352,7 +2352,7 @@ function renderExerciseList() {
   };
   q.oninput = draw;
   draw();
-  $('newEx').onclick = () => go('lib', { libBack: 'eList', libEdit: false, libFilter: { q: q.value.trim(), muscle: '', equip: '' } });
+  $('newEx').onclick = () => go('lib', { libBack: 'eList', libEdit: false, libFilter: { q: q.value.trim() } });
 }
 
 function renderExerciseDetail() {
@@ -3086,7 +3086,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.35.2';
+const APP_VERSION = '0.36';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -4033,7 +4033,22 @@ const libById = id => libAll().find(x => x.id === id);
 const libByName = n => libAll().find(x => normName(x.name) === normName(n));
 const mineFor = entry => data.exercises.find(e => e.lib === entry.id || normName(e.name) === normName(entry.name));
 const canDeleteLib = entry => !entry.builtin && cloud.user && (entry.by === cloud.user.uid || lib.admin);
-const libSub = x => [muscleName(x.muscle), equipName(x.equip)].filter(Boolean).join(' · ') + (x.builtin ? '' : ` · added by ${x.by && cloud.user && x.by === cloud.user.uid ? 'you' : esc(x.byName || 'someone')}`);
+// Who shared it (built-in ones show only their name). Muscle group and equipment aren't shown, only searched (v0.36).
+const libSub = x => x.builtin ? '' : `Added by ${x.by && cloud.user && x.by === cloud.user.uid ? 'you' : esc(x.byName || 'someone')}`;
+// The database's search, same as β's Library.search: names with the text first, then exercises where every word is in the
+// name or starts a word of the muscle group or equipment ("chest", "legs machine")
+function libSearch(query) {
+  const term = normName(query), list = libAll();
+  if (!term) return query.trim() ? [] : list;
+  const words = query.split(/\s+/).map(normName).filter(Boolean), named = [], tagged = [];
+  for (const x of list) {
+    const name = normName(x.name);
+    if (name.includes(term)) { named.push(x); continue; }
+    const tags = `${muscleName(x.muscle)} ${equipName(x.equip)}`.toLowerCase().split(' ');
+    if (words.every(w => name.includes(w) || (w.length >= 3 && tags.some(t => t.startsWith(w))))) tagged.push(x);
+  }
+  return [...named, ...tagged];
+}
 
 function startLibrary() {
   const fb = cloud.fb, me = cloud.user.uid;
@@ -4090,7 +4105,7 @@ function libRowHTML(x, mode) {
   const added = mode === 'day' ? (mine && dayOf(state.selected).items.some(i => i.exId === mine.id && i.w === OTHER)) : !!mine;
   const armed = state.pending === 'libdel:' + x.id;
   const lead = state.libEdit && canDeleteLib(x) ? `<span class="del-dot" data-libdel="${x.id}" role="button" aria-label="Remove ${esc(x.name)} from the database">−</span>` : '';
-  return `<button class="cell ${armed ? 'armed' : ''}" data-lib="${x.id}">${lead}<span class="main"><div>${armed ? 'Tap − again to remove' : esc(x.name)}</div><div class="sub">${libSub(x)}</div></span>
+  return `<button class="cell ${armed ? 'armed' : ''}" data-lib="${x.id}">${lead}<span class="main"><div>${armed ? 'Tap − again to remove' : esc(x.name)}</div>${libSub(x) ? `<div class="sub">${libSub(x)}</div>` : ''}</span>
     ${state.libEdit ? '' : added ? `<span class="detail">${mode === 'day' ? 'Added' : 'In your list'}</span>` : `<span class="add-dot" aria-hidden="true">${svg('<path d="M12 5v14M5 12h14"/>', 16, 2.6)}</span>`}</button>`;
 }
 function wireLibRows(root, mode, after) {
@@ -4110,7 +4125,7 @@ function wireLibRows(root, mode, after) {
 
 function renderLibrary() {
   const mode = state.libBack === 'picker' ? 'day' : 'list';
-  const f = state.libFilter = state.libFilter || { q: '', muscle: '', equip: '' };
+  const f = state.libFilter = state.libFilter || { q: '' };
   const deletable = libAll().some(canDeleteLib);
   if (!deletable) state.libEdit = false;
   app.innerHTML = `
@@ -4119,15 +4134,12 @@ function renderLibrary() {
     <div class="large-title">Exercise database</div>
     ${lib.error === 'rules' ? LIB_RULES_HELP : ''}
     ${searchHTML('lq', 'Search exercises')}
-    <div class="chips" id="mChips">${MUSCLES.map(([k, n]) => `<button class="chip ${f.muscle === k ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>
-    <div class="chips" id="eChips">${EQUIP.map(([k, n]) => `<button class="chip ${f.equip === k ? 'on' : ''}" data-e="${k}">${n}</button>`).join('')}</div>
     <div class="group"><button class="cell action" id="libNew">${plusLead}Create your own exercise</button></div>
     <div id="libRes"></div>`;
   const q = $('lq'); q.value = f.q;
   const draw = () => {
     f.q = q.value;
-    const term = normName(f.q);
-    const list = libAll().filter(x => (!term || normName(x.name).includes(term)) && (!f.muscle || x.muscle === f.muscle) && (!f.equip || x.equip === f.equip));
+    const list = libSearch(f.q);
     $('libRes').innerHTML = list.length
       ? `<div class="group">${list.map(x => libRowHTML(x, mode)).join('')}</div><div class="footnote">${plural(list.length, 'exercise')}${lib.shared.length ? ` · ${lib.shared.length} shared by people using the app` : ''}. Tap one to add it to your exercises.</div>`
       : `<div class="group"><div class="empty">Nothing matches${f.q.trim() ? ` “${esc(f.q.trim())}”` : ''}. Create your own above.</div></div>`;
@@ -4135,11 +4147,9 @@ function renderLibrary() {
   };
   q.oninput = draw;
   draw();
-  app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { f.muscle = f.muscle === b.dataset.m ? '' : b.dataset.m; state.soft = '#libRes'; render(); });
-  app.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { f.equip = f.equip === b.dataset.e ? '' : b.dataset.e; state.soft = '#libRes'; render(); });
   $('back').onclick = () => { state.libEdit = false; go(backOf('lib')); };
   if ($('libEdit')) $('libEdit').onclick = () => { state.libEdit = !state.libEdit; state.pending = null; render(); };
-  $('libNew').onclick = () => openSheet({ type: 'exForm', exId: null, name: f.q.trim(), muscle: f.muscle, equip: f.equip,
+  $('libNew').onclick = () => openSheet({ type: 'exForm', exId: null, name: f.q.trim(),
     onSave: id => mode === 'day' ? addExerciseToDay(id) : go('eDetail', { detailExId: id, stat: 'e1rm' }) });
 }
 
@@ -4448,8 +4458,6 @@ function sheetExForm(el) {
     s.instructions = ex ? ex.instructions : '';
     s.note = ex ? ex.note || '' : '';
     s.video = ex ? ex.video : '';
-    s.muscle = ex ? ex.muscle || '' : s.muscle || '';
-    s.equip = ex ? ex.equip || '' : s.equip || '';
     const own = ex && ex.lib && lib.shared.find(x => x.id === ex.lib);
     s.sharedOwn = !!(own && cloud.user && own.by === cloud.user.uid);
     s.share = s.sharedOwn;
@@ -4462,10 +4470,6 @@ function sheetExForm(el) {
   el.innerHTML = sheetOpen(title,
     `${closeBtn('sCancel')}<b>${title}</b>${okBtn('sSave')}`,
     `<div class="group"><input class="field-input" id="fName" placeholder="Name" autocomplete="off"></div>
-     <div class="section">Muscle group</div>
-     <div class="chips wrap">${MUSCLES.map(([k, n]) => `<button class="chip ${s.muscle === k ? 'on' : ''}" data-fm="${k}">${n}</button>`).join('')}</div>
-     <div class="section">Equipment</div>
-     <div class="chips wrap">${EQUIP.map(([k, n]) => `<button class="chip ${s.equip === k ? 'on' : ''}" data-fe="${k}">${n}</button>`).join('')}</div>
      <div class="section">Instructions <span class="opt">· optional</span></div>
      <div class="group"><textarea class="field-input" id="fInstr" rows="4" placeholder="Setup, cues, things to remember…"></textarea></div>
      <div class="section">Note <span class="opt">· shows when you log it</span></div>
@@ -4477,7 +4481,7 @@ function sheetExForm(el) {
       : cloud.user ? `<div class="group"><label class="set-row"><span class="lbl">${s.sharedOwn ? 'Shared in the database' : 'Add to the database'}</span>
           <input type="checkbox" switch class="switch" id="fShare" ${s.share ? 'checked' : ''} ${dupe && !s.sharedOwn ? 'disabled' : ''}></label></div>
         <div class="footnote" id="fShareNote">${dupe && !s.sharedOwn ? `“${esc(dupe.name)}” is already in the database. Pick it from there instead, or keep this one private.`
-          : 'Everyone using the app can find and add it (only the name, muscle group and equipment are shared). Leave it off for your own variations, like “Bench press, 2 s pause”.'}</div>`
+          : 'Everyone using the app can find and add it (your instructions, note and video stay private). Leave it off for your own variations, like “Bench press, 2 s pause”.'}</div>`
       : `<div class="group"><div class="empty">Sign in to share exercises with the database. This one stays private.</div></div>`}
      <div class="err" id="fErr"></div>
      ${ex ? `<div class="group" style="margin-top:28px"><button class="cell destructive" id="sDel">Delete Exercise</button></div>` : ''}`);
@@ -4489,8 +4493,6 @@ function sheetExForm(el) {
     s.name = fName.value;
     if (before !== now && !fromDb) { if (now) s.share = s.sharedOwn; renderSheet(); const f = $('fName'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   };
-  el.querySelectorAll('[data-fm]').forEach(b => b.onclick = () => { s.muscle = s.muscle === b.dataset.fm ? '' : b.dataset.fm; renderSheet(); });
-  el.querySelectorAll('[data-fe]').forEach(b => b.onclick = () => { s.equip = s.equip === b.dataset.fe ? '' : b.dataset.fe; renderSheet(); });
   if ($('fShare')) $('fShare').onchange = e => { s.share = e.target.checked; };
   fInstr.oninput = () => s.instructions = fInstr.value;
   fVideo.oninput = () => s.video = fVideo.value;
@@ -4506,17 +4508,16 @@ function sheetExForm(el) {
     if (video && !ytId(video)) { err.textContent = "That doesn't look like a YouTube link."; return; }
     const track = ex ? cleanTrack(ex.track) : ['weight', 'reps'];   // weight × reps is the only kind for now
     const sharing = cloud.user && !fromDb && s.share && !(dupe && !s.sharedOwn);
-    if (sharing && !s.muscle) { err.textContent = 'Pick a muscle group so others can find it in the database.'; return; }
     let id = s.exId;
-    const fields = { name, track, instructions: s.instructions.trim(), video, muscle: s.muscle, equip: s.equip };
+    const fields = { name, track, instructions: s.instructions.trim(), video };   // muscle group and equipment stay as they are
     if (ex) Object.assign(ex, fields);
-    else { id = uid(); data.exercises.push({ id, ...fields }); }
+    else { id = uid(); data.exercises.push({ id, ...fields, muscle: '', equip: '' }); }
     const rec = exById(id), note = s.note.trim().slice(0, NOTE_MAX);
     if (note) rec.note = note; else delete rec.note;
     if (s.sharedOwn && !sharing) { const own = lib.shared.find(x => x.id === rec.lib); if (own) removeFromLib(own); delete rec.lib; }
     else if (s.sharedOwn && sharing) {
       const own = lib.shared.find(x => x.id === rec.lib);
-      if (own) { Object.assign(own, { name, muscle: s.muscle, equip: s.equip, track }); cloud.fb.updateDoc(cloud.fb.doc(cloud.db, 'library', own.docId), { name, muscle: s.muscle, equip: s.equip, track, byName: myName(), u: Date.now() }).catch(() => {}); }
+      if (own) { Object.assign(own, { name, track }); cloud.fb.updateDoc(cloud.fb.doc(cloud.db, 'library', own.docId), { name, track, byName: myName(), u: Date.now() }).catch(() => {}); }
     } else if (sharing) shareToLib(rec);
     else if (!fromDb && rec.lib && dupe === null && !libById(rec.lib)) delete rec.lib;
     if (fromDb && normName(name) !== normName(linked.name)) delete rec.lib;   // renamed into your own variation

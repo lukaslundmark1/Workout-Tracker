@@ -13,7 +13,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 
 - Repo: `lukaslundmark1/Workout-Tracker`, branch `main`. The web app's files are at the root. Pushing to `main` deploys it.
 - Live site (GitHub Pages): https://lukaslundmark1.github.io/Workout-Tracker/
-- Current version: **v0.35.2** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
+- Current version: **v0.36** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
 
 ## How Lukas works (important)
@@ -21,7 +21,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - **He wants a say in features and UI.** Ask before any big UX decision and offer concrete options. Small things and bug fixes he reports: just do them.
 - **Pushing:** pushing from this Mac works (HTTPS, his fine-grained token is in the macOS keychain). Bug fixes and small requested changes have been pushed directly. For bigger features, or whenever he says "don't push until I approve", let him try it locally first (see "Letting Lukas try a change") and push only after he says so.
 - He tests on his **iPhone in dark mode**: β from Xcode, the web app in Safari or from the home screen. After a push he fully closes and reopens it. Since v0.26 it may also reload itself a second or two after opening. He sends screenshots of problems.
-- **He rejects over-engineering.** Things removed at his request: plate calculator, keep-screen-on, countdown rest timer (replaced by a stopwatch that counts up), Exercises section on profiles, an end-of-workout page, muscle groups and equipment on screen (β; web to follow). Scheduling took three tries; the current design is the one he accepted. Don't bring removed things back.
+- **He rejects over-engineering.** Things removed at his request: plate calculator, keep-screen-on, countdown rest timer (replaced by a stopwatch that counts up), Exercises section on profiles, an end-of-workout page, muscle groups and equipment on screen. Scheduling took three tries; the current design is the one he accepted. Don't bring removed things back.
 - He wants it to feel native, not "websitey". That's why the app has its own number pad (iOS adds a toolbar and AutoFill to web inputs), spring animations and haptics.
 - Commit messages: a short summary line, then bullet points. Web releases: `v0.35: <what>`; β work: `native: <what>`; docs only: `docs: <what>`.
 

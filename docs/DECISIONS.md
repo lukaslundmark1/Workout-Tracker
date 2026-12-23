@@ -263,7 +263,7 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
-## No muscle groups or equipment on screen (β, 2026-12-23, Lukas)
+## No muscle groups or equipment on screen (both apps, web v0.36, 2026-12-23, Lukas)
 - He never used them and they looked clunky. From options for each part he chose: the exercise database is **just search, A–Z**
   (no chip rows), the exercise form has neither field, and database rows show only the name. Not chosen: a filter button, muscle
   headings, one combined search without a database screen, folding the form, menu rows.
@@ -271,8 +271,9 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
   muscle group or equipment matches (`Library.search`).
 - **The data stays:** `muscle` / `equip` are still saved, synced, sent in gifts and copied from the database, so the format is
   unchanged and the web app keeps working. Editing in β leaves them as they are; exercises made in β have none.
-- **β first, then web:** the web app follows as its own release once he's happy with β. There, sharing to the database requires a
-  muscle group today ("Pick a muscle group so others can find it"); that has to go too (the rules allow an empty one).
+- **Web (v0.36):** the same, with the same search (`libSearch`; β's test cases run in `dev/test-shared.py`). Sharing to the database
+  no longer asks for a muscle group (the rules allow an empty one, so nothing to publish). Shared entries keep a line saying who
+  added them ("Added by you"), because you can remove your own.
 
 ## Last time is one workout's sets (both apps, web v0.35.2, 2026-12-21)
 - **Last time, the suggested values and the PR chips compare with one workout's sets:** the same workout's if it was done that

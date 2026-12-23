@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-12-01 after **v0.35.1**. **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
+Updated 2026-12-23 after **v0.36**. **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
 keep β's extras in both apps). Nothing from the list is open; the next session starts from Lukas's feedback (see the end). Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
@@ -37,6 +37,8 @@ His rules for this work:
   apps, and β's plan footnote says Move (DECISIONS → "Backups keep β's extras; β's plan footnote").
 - **v0.35.2 (2026-12-21):** last time, suggestions and PR chips use one workout's sets and match by set number, and bodyweight
   exercises get a real percentage in the summary, in both apps (DECISIONS → "Last time is one workout's sets").
+- **v0.36 (2026-12-23):** no muscle groups or equipment on screen, like β (DECISIONS → that name). **Committed, not pushed:**
+  Lukas tries it first. All dev tests pass.
 - The list below is done. What's left is only what the web can't do (next section).
 - **Not yet heard:** how v0.35 feels on his iPhone (the calendar opening, the row press, pulling the pad down, the action
   sheets, the Settings menus). Ask first thing.

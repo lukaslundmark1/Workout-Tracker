@@ -509,12 +509,8 @@
   .stat-row.three .stat { padding: 12px 14px; }
   .stat-row.three .stat-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stat-row.three .stat-n { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 10px; padding: 2px 16px; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0 0 4px; padding: 2px 4px; }
-  .chip { flex: none; padding: 7px 14px; border-radius: 18px; background: var(--fill); font-size: 15px; font-weight: 500; color: var(--label); transition: transform .45s var(--bounce), background .2s, color .2s; }
-  .chip:active { transform: scale(.92); transition: transform .1s ease-out; }
-  .chip.on { background: var(--tint); color: #fff; }
+  #libRes { margin-top: 12px; }
+  [data-lib] { min-height: 56px; }   /* as tall with "In your list" as with the +, so a row doesn't shrink when you add it */
   .add-dot { width: 28px; height: 28px; border-radius: 50%; background: var(--tint-soft); color: var(--tint); display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .del-dot { width: 24px; height: 24px; border-radius: 50%; background: var(--red); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 18px; font-weight: 700; line-height: 1; }
   .cell.armed .main > div:first-child { color: var(--red); }
@@ -951,6 +947,6 @@
 <nav id="dock" class="glass" aria-label="Navigation"></nav>
 <div id="sheet" hidden></div>
 
-<script src="app.js?v=78420fe62a"></script>
+<script src="app.js?v=b3e3cd19c5"></script>
 </body>
 </html>
