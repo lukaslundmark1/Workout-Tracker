@@ -23,8 +23,8 @@ struct FriendsView: View {
 
     var body: some View {
         let _ = Perf.body("FriendsView")
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     Button { Haptics.select(); sheet = .me } label: {
                         HStack(spacing: 14) {
@@ -216,7 +216,7 @@ struct Avatar: View {
     var size: CGFloat = 34
     var body: some View {
         Text(FriendsCore.initial(name))
-            .font(.rounded(size * 0.45)).foregroundStyle(.white)
+            .font(.rounded(size * 0.45)).foregroundStyle(Color.onTint)
             .frame(width: size, height: size)
             .background(LinearGradient(colors: [Color.tint.mix(with: .white, by: 0.15), Color.tint], startPoint: .top, endPoint: .bottom), in: Circle())
             .accessibilityHidden(true)
@@ -230,7 +230,7 @@ struct CapsuleButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(filled ? Color.white : Color.tint)
+            .foregroundStyle(filled ? Color.onTint : Color.tint)
             .padding(.horizontal, wide ? 12 : 14).frame(height: wide ? 40 : 32)
             .background(filled ? Color.tint : Color.tint.opacity(0.14), in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.94 : 1)

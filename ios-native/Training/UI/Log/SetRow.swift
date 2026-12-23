@@ -142,7 +142,7 @@ struct TickButton: View {
                 Circle().strokeBorder(done ? Color.green : Color.label3, lineWidth: 2)
                 Circle().fill(Color.green).scaleEffect(done ? 1 : 0.3).opacity(done ? 1 : 0)
                 CheckShape().trim(from: 0, to: done ? draw : 0)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.onTint, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     .frame(width: 13, height: 10)
             }
             .frame(width: 30, height: 30)
@@ -152,7 +152,7 @@ struct TickButton: View {
                 SpringKeyframe(1.05, duration: 0.3, spring: .bouncy)
             }
             .background {
-                Burst(trigger: burst, colors: pr ? [.orange, .yellow] : [.green, Color(uiColor: .systemMint)],
+                Burst(trigger: burst, colors: pr ? [.orange, .yellow] : [.green, .greenEnd],
                       count: pr ? 10 : 8, from: pr ? 18 : 17, to: pr ? 32 : 27, length: pr ? 8 : 6, duration: pr ? 0.6 : 0.5)
             }
             .frame(width: 48, height: 48)

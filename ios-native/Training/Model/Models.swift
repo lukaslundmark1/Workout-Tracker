@@ -155,6 +155,7 @@ nonisolated struct ActivePlan: Codable, Equatable { var planId: String; var begi
 nonisolated struct Settings: Codable, Equatable {
     var units: String = "metric"
     var theme: String = "system"
+    var accent: String?                 // "pink", or nil for blue (never written as "blue", so nothing changes for everyone else)
     var weekStart: Int = 1
     var defaultSets: Int = 3
     var name: String = ""
@@ -165,6 +166,7 @@ nonisolated struct Settings: Codable, Equatable {
         let c = try d.container(keyedBy: CodingKeys.self)
         units = (try? c.decode(String.self, forKey: .units)) ?? "metric"
         theme = (try? c.decode(String.self, forKey: .theme)) ?? "system"
+        accent = (try? c.decodeIfPresent(String.self, forKey: .accent)) ?? nil
         weekStart = c.lenientInt(.weekStart) ?? 1
         defaultSets = c.lenientInt(.defaultSets) ?? 3
         name = (try? c.decode(String.self, forKey: .name)) ?? ""

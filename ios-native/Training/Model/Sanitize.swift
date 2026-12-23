@@ -199,6 +199,7 @@ nonisolated enum Clean {
         var s = Settings()
         s.units = oneOf(st["units"], ["metric", "imperial"], "metric")
         s.theme = oneOf(st["theme"], ["system", "light", "dark"], "system")
+        if (st["accent"] as? String) == "pink" { s.accent = "pink" }
         if let w = st["weekStart"] as? NSNumber, CFGetTypeID(w) != CFBooleanGetTypeID(), w.doubleValue == 0 { s.weekStart = 0 } else { s.weekStart = 1 }
         s.defaultSets = int(st["defaultSets"], 1, 10, 3)
         s.name = text(st["name"], 40)

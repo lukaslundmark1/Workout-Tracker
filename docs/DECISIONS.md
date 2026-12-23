@@ -20,7 +20,7 @@ The feature and design history, with the reasons. See `CLAUDE.md` (repo root) fo
   - `sets: [{id, exId, date, slot, weight (kg), reps, ts}]`. **Only ticked sets are logged.**
   - `plans: [{id, name, weeks (0 = ongoing), days: [{workoutId | null}]}]`
   - `activePlan: {planId, begin, start} | null` (old `shifts` from v0.17 and earlier are ignored since v0.19)
-  - `settings: {units, theme, weekStart, defaultSets, name, code}`
+  - `settings: {units, theme, weekStart, defaultSets, name, code, accent?}` (`accent: "pink"`; blue = no `accent` at all)
   - Other keys: `tt.lib` = cached copy of the shared database; `tt.rest` = running rest stopwatch (device only); `tt.sync.<uid>` = sync bookkeeping (includes `from`, see Performance); `tt.owner` = which account owns the data on this device.
 
 ## Build and deploy
@@ -262,6 +262,19 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
   still has one PR per exercise per day.
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
+
+## Pink theme (β, 2026-12-23, Lukas, for his girlfriend)
+- **Settings → Color: Blue (default) or Pink**, separate from Appearance: pink has its own light and dark. He chose from five
+  looks on the real screens (Blush, Hot pink, Sakura, Berry night, Rose gold): "mix 2 and 4, light mode can have slightly more
+  pink", then the **even mix** of three.
+- Dark: plum-black page #0c040d, plum cards #231226, neon pink #ff5fae into violet #c088ff. Light: pink page #fde9f4, white cards,
+  magenta #cc1478 into violet #8a2fd0. Finish, progress and "done" all use pink → violet.
+- **Meanings:** done / active and today's date are pink too (red and green looked out of place). Delete and errors stay red,
+  records stay orange. Text and ticks on the bright pink of dark mode are dark plum: white was too faint.
+- **It's part of the synced settings** (like Appearance), so it follows the account. Blue writes nothing, so documents and backups
+  of everyone else are unchanged.
+- The app icon and the launch screen stay as they are. The web app doesn't have the theme yet: it keeps `accent` through sync, but
+  importing a backup *in the web app* drops it (its backup cleaning lists the known settings).
 
 ## No muscle groups or equipment on screen (both apps, web v0.36, 2026-12-23, Lukas)
 - He never used them and they looked clunky. From options for each part he chose: the exercise database is **just search, A–Z**

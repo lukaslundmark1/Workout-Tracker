@@ -45,6 +45,13 @@ final class SheetRulesTests: XCTestCase {
         }
     }
 
+    /// SwiftUI's own lists and stacks would show iOS's greys and blue in the pink theme
+    func testListsAndStacksUseTheTheme() throws {
+        for f in try files() where f.name != "Theme.swift" {
+            XCTAssertEqual(matches(#"(?<![\w.])(?:List|Form|NavigationStack) ?[({]"#, f.text), [], "\(f.name): use ThemedList, ThemedForm, ThemedStack")
+        }
+    }
+
     func testTheRulesCatchTheOldCode() {
         let p = Self.closesTwice(callbacks: "deleted|done|onAdded|saved")
         for old in ["dismiss(); onAdded(exId)", "dismiss()\n        if let id = r.id { saved(id) }", "dismiss(); deleted()", "close()\n        done(true)"] {

@@ -59,12 +59,12 @@ private struct RootToast: View {
     }
 }
 
-/// Light / dark / like the phone (Settings → Appearance)
+/// Light / dark / like the phone (Settings → Appearance), and the theme's tint (Settings → Color)
 private struct Appearance: ViewModifier {
     @Environment(Store.self) private var store
     func body(content: Content) -> some View {
         let theme = store.data.settings.theme
-        content.preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+        content.modifier(ThemedAccent()).preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
     }
 }
 

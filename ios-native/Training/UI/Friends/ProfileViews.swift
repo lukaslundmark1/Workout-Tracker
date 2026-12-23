@@ -27,12 +27,12 @@ struct ProfileView: View {
     private var shown: ProfileSource? { linkId == nil ? mine : src }
 
     var body: some View {
-        NavigationStack {
+        ThemedStack {
             Group {
                 if linkId != nil && link == nil {
                     Color.clear
                 } else {
-                    List { content }
+                    ThemedList { content }
                         .listStyle(.insetGrouped)
                         .listSectionSpacing(14)
                         .refreshable { if link?.theyShare(f.me) == true { await load(force: true) } }
@@ -197,7 +197,7 @@ struct ProfileWorkouts: View {
     var body: some View {
         let dates = src.dates(today: store.today)
         let months = Dictionary(grouping: dates) { String($0.prefix(7)) }.sorted { $0.key > $1.key }
-        List {
+        ThemedList {
             ForEach(months, id: \.key) { m, ks in
                 Section("\(Fmt.month(m + "-01")) \(String(Fmt.year(m + "-01")))") {
                     ForEach(ks, id: \.self) { k in WorkoutLink(src: src, k: k) }
@@ -221,7 +221,7 @@ struct ProfileWorkout: View {
         let ids = src.exercisesOn(k), ss = src.ix.byDate[k] ?? [], u = store.units
         let d = src.days[k]
         let dur = d?.session.map { s in s.end.map { " · " + Fmt.mins($0 - s.start) } ?? " · in progress" } ?? ""
-        List {
+        ThemedList {
             Section {
                 if ids.isEmpty { Text("No sets logged.").foregroundStyle(Color.label2) }
                 ForEach(ids, id: \.self) { id in

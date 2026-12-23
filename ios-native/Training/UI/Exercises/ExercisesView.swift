@@ -14,8 +14,8 @@ struct ExercisesView: View {
         let mine = store.data.exercises.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }
             .sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
         let fromLib = q.isEmpty ? [] : Array(Library.all.filter { Library.norm($0.name).contains(Library.norm(q)) && store.mineFor($0) == nil }.prefix(5))
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 // right under the search field, so a long list doesn't mean scrolling to make a new one
                 Section {
                     Button { browsing = true } label: { Label("Add exercise", systemImage: "plus") }
@@ -101,8 +101,8 @@ struct LibraryView: View {
 
     var body: some View {
         let list = Library.search(query)
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     Button { creating = true } label: { Label("Create your own exercise", systemImage: "plus.circle.fill") }
                         .foregroundStyle(Color.tint)

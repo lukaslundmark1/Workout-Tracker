@@ -12,8 +12,10 @@ results; when docs and code disagree, the code wins.
 leave only a rule here, if there is one.
 
 ## Where things stand (2026-12-23)
-- The last work was removing muscle groups and equipment from the screens (23 Dec, DECISIONS → that name), pushed; Lukas hasn't said
-  how it feels yet. The web app has the same change as v0.36 (`../docs/WEB-HANDOFF.md`). 87 unit tests pass (iOS 27.2 Simulator).
+- **The last work is the pink theme** (23 Dec, DECISIONS → "Pink theme"): Settings → Color. Committed, **not pushed**; Lukas hasn't tried it
+  yet. 89 unit tests pass (iOS 27.2 Simulator). Not seen in pink: signed-in friends screens, plan editor, video player, Move sheet.
+- Before that: removing muscle groups and equipment from the screens (23 Dec, DECISIONS → that name), pushed; Lukas hasn't said
+  how it feels yet. The web app has the same change as v0.36 (`../docs/WEB-HANDOFF.md`).
 - **On his phone:** `e0c41b4`, installed 23 Dec with `--force` (he asked), opens until **Wed 30 Dec 13:38**. It should renew itself
   from 27 Dec on.
 - **Next session, first thing:** check that it did (`log.txt`, below), and ask how the bug-fix pass feels (Swap → New exercise,
@@ -40,6 +42,8 @@ leave only a rule here, if there is one.
 - Mac logs: `/usr/bin/log show` (plain `log` in zsh is a built-in and silently finds nothing).
 
 ## Waiting for Lukas
+- **Pink theme:** his (and his girlfriend's) verdict, OK to push, then the same theme in the web app (keep `accent` when app.js cleans a backup; colours
+  from `Pink` in Theme.swift).
 - **Warn at the first failed renewal?** Offered, not answered. Today it only notifies with under a day left.
 - **Measure on his phone?** Offered 2026-12-12, no answer. Every number so far is from the Simulator (±15%). Only with his OK;
   in `-perfData` mode, ticking *today's* sets still writes the shared rest-stopwatch setting (the benchmark uses a past day).
@@ -58,6 +62,13 @@ leave only a rule here, if there is one.
   a page behind a sheet. Inside them call `popUpClose`, never `dismiss`; use `Color.popBg` / `Color.popCard`.
 - New sheets: `.pageColors()` or `.sheetColors()` for a solid background; `Color.bg` / `Color.card`, never
   `secondarySystemBackground` / `tertiarySystemBackground`.
+
+**Colour themes** (`Palette`, `Pink`, `Blue` in Theme.swift)
+- Only use the app's own colours (`Color.tint`, `.green`, `.bg`, `.card`…), never `Color(uiColor: .system…)` in a screen. They're computed
+  and read `Palette.shared`, so views redraw by themselves; don't store them in a `static let`.
+- On a filled `tint` / `green` / `today` use `Color.onTint`, not white. Today's date is `Color.today`, not red.
+- `ThemedList`, `ThemedForm`, `ThemedStack` instead of SwiftUI's own (`SheetRulesTests` checks). Sheets don't inherit the accent, and
+  `.tint` on the whole app also colours toolbar buttons and menu pickers: that's why it's `accentColor`, set per stack.
 
 **Speed** (benchmark and numbers: history → "Performance pass", "Performance session")
 - An animation's state goes in its own small view, never beside a chart or long list. No endless SwiftUI animations on screens that
@@ -97,6 +108,7 @@ Do it today, black sheets in dark mode. He chose to keep the red trash on every 
   iOS Simulator tool (`mcp__Claude_Code_iOS_Simulator__control`).
 - **Lukas sometimes uses the main Simulator himself while you work.** If the screen shows something you didn't do, stop
   tapping there and use a second simulator (e.g. iPhone 17 `E641F2E5-E089-4733-A07E-CFB29E612F7F`); shut it down after.
+- Don't turn on parallel testing (Simulator clones): one try never started the tests, the next took this Mac to a load of 100+ (2026-12-23).
 - Tests: `xcodebuild test -project Training.xcodeproj -scheme Training -destination 'platform=iOS Simulator,name=iPhone 17'`.
   Run them on a simulator **other** than the one you're looking at (a test run can shut that one down).
   If every run fails with "failed to launch … No such process" (no crash report), the default build folder is stale:

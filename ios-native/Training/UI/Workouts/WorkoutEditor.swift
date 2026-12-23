@@ -20,8 +20,8 @@ struct WorkoutEditor: View {
     @FocusState private var nameFocused: Bool
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     TextField("Workout name, e.g. Push day", text: $draft.name)
                         .font(.system(size: 20, weight: .semibold))
@@ -68,7 +68,7 @@ struct WorkoutEditor: View {
                     Button(role: .cancel) { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { save() } label: { Image(systemName: "checkmark") }.accessibilityLabel("Save")
+                    Button(role: .confirm) { save() } label: { Image(systemName: "checkmark").foregroundStyle(Color.onTint) }.accessibilityLabel("Save")
                 }
             }
         }
@@ -116,7 +116,7 @@ struct SetCountSheet: View {
     var done: (Int) -> Void
 
     var body: some View {
-        NavigationStack {
+        ThemedStack {
             VStack(spacing: 6) {
                 Text("Number of sets").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.label2).textCase(.uppercase)
                 SetCountPicker(sets: $start)
@@ -153,8 +153,8 @@ struct AddToWorkoutSheet: View {
     @State private var made: Ident?          // a new exercise: on to its sets once the form has gone
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
                 Section {
                     Button { creating = true } label: { Label(q.isEmpty ? "New exercise" : "New exercise “\(q)”", systemImage: "plus.circle.fill") }

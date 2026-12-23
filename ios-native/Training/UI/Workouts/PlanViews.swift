@@ -19,7 +19,7 @@ struct PlanView: View {
     @State private var sending = false
 
     var body: some View {
-        WhileThere(store.planById(planId)) { p in NavigationStack { content(p) } }
+        WhileThere(store.planById(planId)) { p in ThemedStack { content(p) } }
         .pageColors()
         .sheet(item: $editing) { d in PlanEditor(draft: d) { _ in dismiss() } }
         .sheet(isPresented: $starting) { PlanStartSheet(planId: planId) }
@@ -31,7 +31,7 @@ struct PlanView: View {
         let nx = isActive ? store.upNext() : nil
         let end = isActive ? store.planEnd(ap!, p) : nil
         let tk = store.today
-        return List {
+        return ThemedList {
             Section {
                 ForEach(Array(p.days.enumerated()), id: \.offset) { i, d in
                     let w = d.workoutId.flatMap(store.woById), now = nx?.index == i
@@ -118,8 +118,8 @@ struct PlanEditor: View {
     struct DayPick: Identifiable { var index: Int; var isNew: Bool; var id: Int { isNew ? -1 : index } }
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     TextField("Plan name, e.g. Push pull legs", text: $draft.name)
                         .font(.system(size: 20, weight: .semibold))
@@ -181,7 +181,7 @@ struct PlanEditor: View {
                     Button(role: .cancel) { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { save() } label: { Image(systemName: "checkmark") }.accessibilityLabel("Save")
+                    Button(role: .confirm) { save() } label: { Image(systemName: "checkmark").foregroundStyle(Color.onTint) }.accessibilityLabel("Save")
                 }
             }
         }
@@ -215,8 +215,8 @@ struct PlanDayPicker: View {
     var pick: (PlanDay) -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     choice(nil) { Text("Rest").foregroundStyle(Color.label2) }
                 }
@@ -270,8 +270,8 @@ struct PlanStartSheet: View {
     var body: some View {
         if let p = store.planById(planId) {
             let replacing = store.activePlan.flatMap { $0.planId != p.id ? store.planById($0.planId) : nil }
-            NavigationStack {
-                List {
+            ThemedStack {
+                ThemedList {
                     Section {
                         DatePicker("First day", selection: $date, displayedComponents: .date)
                             .environment(\.locale, Locale(identifier: "en_GB"))

@@ -92,6 +92,26 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(Set(st.maps["sets"]!.keys), ["s1", "s9"])
     }
 
+    /// The pink theme: blue writes nothing (documents and backups stay as they were), pink survives sync and a backup
+    func testAccentInSettings() throws {
+        func json(_ s: Settings) throws -> String { String(decoding: try JSONEncoder().encode(s), as: UTF8.self) }
+        var s = Settings()
+        XCTAssertFalse(try json(s).contains("accent"))
+        s.accent = "pink"
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data(json(s).utf8)), s)
+
+        var d = AppData(), st = SyncState()
+        SyncCore.merge([doc("settings", #"{"units":"metric","theme":"dark","weekStart":1,"defaultSets":3,"name":"A","accent":"pink","u":5}"#)],
+                       into: &d, col: .meta, state: &st)
+        XCTAssertEqual(d.settings.accent, "pink")
+
+        func backup(_ accent: String) -> String? {
+            Clean.backup(Data(#"{"exercises":[],"sets":[],"settings":{"accent":\#(accent)}}"#.utf8))?.settings.accent
+        }
+        XCTAssertEqual(backup(#""pink""#), "pink")
+        XCTAssertNil(backup(#""<b>""#)); XCTAssertNil(backup("7"))
+    }
+
     func testWebDocumentsComeInWithoutEchoing() {
         // Shaped exactly like the web app writes them (null sets, null workoutId, integer weights, unknown order)
         var d = AppData(), st = SyncState()

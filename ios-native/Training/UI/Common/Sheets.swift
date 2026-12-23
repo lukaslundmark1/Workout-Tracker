@@ -50,7 +50,7 @@ struct FinishSheet: View {
             .padding(.bottom, 20)          // room for the home bar
             .onAppear { setUp() }
         } else {
-        NavigationStack {
+        ThemedStack {
             ScrollView {
                 inner(c, logIt, nothing)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentH = $0 }
@@ -64,7 +64,7 @@ struct FinishSheet: View {
                     Button(role: .cancel) { close() } label: { Image(systemName: "xmark") }.accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { save(c, logIt) } label: { Image(systemName: "checkmark") }
+                    Button(role: .confirm) { save(c, logIt) } label: { Image(systemName: "checkmark").foregroundStyle(Color.onTint) }
                         .accessibilityLabel(c.editing ? "Save duration" : "Finish workout")
                 }
             }
@@ -223,8 +223,8 @@ struct AddSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 if mode == 0 && !exercisesOnly && !store.data.workouts.isEmpty {
                     let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
                     let list = store.workoutsSorted.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }
@@ -322,7 +322,7 @@ struct NoteSheet: View {
     @State private var contentH: CGFloat = 0
 
     var body: some View {
-        NavigationStack {
+        ThemedStack {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("e.g. seat on 4", text: $text, axis: .vertical)
                     .lineLimit(3...6)
@@ -345,7 +345,7 @@ struct NoteSheet: View {
                     Button(role: .cancel) { close() } label: { Image(systemName: "xmark") }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { store.setNote(exId, text); Haptics.select(); close() } label: { Image(systemName: "checkmark") }
+                    Button(role: .confirm) { store.setNote(exId, text); Haptics.select(); close() } label: { Image(systemName: "checkmark").foregroundStyle(Color.onTint) }
                         .accessibilityLabel("Save")
                 }
             }
@@ -374,12 +374,12 @@ struct SettingsView: View {
         let _ = Perf.body("SettingsView")
         @Bindable var s = store
         let signedIn = cloud.user != nil
-        NavigationStack {
-            Form {
+        ThemedStack {
+            ThemedForm {
                 Section {
                     HStack(spacing: 14) {
                         Text(String(store.data.settings.name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
-                            .font(.rounded(22)).foregroundStyle(.white)
+                            .font(.rounded(22)).foregroundStyle(Color.onTint)
                             .frame(width: 46, height: 46)
                             .background(LinearGradient(colors: [Color.tint.mix(with: .white, by: 0.15), Color.tint], startPoint: .top, endPoint: .bottom), in: Circle())
                         TextField("Your name", text: $s.data.settings.name)
@@ -412,6 +412,9 @@ struct SettingsView: View {
                 Section {
                     Picker("Units", selection: $s.data.settings.units) { Text("kg").tag("metric"); Text("lb").tag("imperial") }
                     Picker("Appearance", selection: $s.data.settings.theme) { Text("Auto").tag("system"); Text("Light").tag("light"); Text("Dark").tag("dark") }
+                    Picker("Color", selection: Binding(get: { s.data.settings.accent == "pink" }, set: { s.data.settings.accent = $0 ? "pink" : nil })) {
+                        Text("Blue").tag(false); Text("Pink").tag(true)
+                    }
                     Picker("Week starts on", selection: $s.data.settings.weekStart) { Text("Monday").tag(1); Text("Sunday").tag(0) }
                     Stepper(value: $s.data.settings.defaultSets, in: 1...10) {
                         HStack { Text("Default sets"); Spacer(); Text("\(store.data.settings.defaultSets)").foregroundStyle(Color.label2).monospacedDigit() }
@@ -470,6 +473,7 @@ struct SettingsView: View {
             }
             .onChange(of: store.data.settings.units) { Haptics.select() }
             .onChange(of: store.data.settings.theme) { Haptics.select() }
+            .onChange(of: store.data.settings.accent) { Haptics.select() }
             .onChange(of: store.data.settings.weekStart) { Haptics.select() }
             .onChange(of: store.data.settings.defaultSets) { Haptics.select() }
             .onAppear { exportURL = store.exportBackupFile() }

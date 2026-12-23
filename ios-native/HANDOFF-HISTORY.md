@@ -3,6 +3,14 @@
 Moved here word for word from `HANDOFF.md` on 2026-12-23. **It describes how things were when each part was written**: what's true now is in
 `HANDOFF.md`, and the code wins. Search it (`grep -n`) for the area you're changing; new finished work goes on top.
 
+## Pink theme (2026-12-23)
+Choices and why: DECISIONS → "Pink theme". Rules: HANDOFF → "Colour themes".
+- `Settings.accent` (nil or "pink"), cleaned in `Clean.backup`, kept by `emptyData`; `Store` hands it to `Palette.shared`.
+- `Palette` also sets what SwiftUI doesn't: the window's tint and the selected piece of segmented switches.
+- Checked in pink: Today, Settings, exercise screen with the pad, History, Finish, summary, calendar, workout editor, Add, sign-in
+  (some in dark only, some in light only), live switching both ways, starting in pink (0.5 s to the first screen). Blue compared with
+  the previous build, pixel by pixel: Today and Workouts identical, the editor only in the glass rim of the round buttons.
+
 ## No muscle groups or equipment on screen (2026-12-23)
 Choices and why: DECISIONS → "No muscle groups or equipment on screen".
 - Gone: the two chip rows in `LibraryView`, both sections in `ExerciseForm`, the grey line in `LibRow`, and the code only they used

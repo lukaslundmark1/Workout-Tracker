@@ -338,7 +338,7 @@ struct ProgressRing: View {
                 .rotationEffect(.degrees(-90))
             Circle().fill(Color.green).scaleEffect(full ? 1.08 : 0.4).opacity(full ? 1 : 0)
             CheckShape().trim(from: 0, to: full ? 1 : 0)
-                .stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                .stroke(Color.onTint, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                 .frame(width: 10, height: 8)
         }
         .frame(width: 20, height: 20)
@@ -361,15 +361,15 @@ struct CheckShape: Shape {
 
 struct PrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    /// Finish buttons: blue running into indigo (the moment the workout ends)
+    /// Finish buttons: the tint running into its second colour (the moment the workout ends)
     var finish = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.onTint)
             .frame(maxWidth: .infinity).frame(height: 52)
             .background(finish ? Grad.action : LinearGradient(colors: [Color.tint.mix(with: .white, by: 0.1), Color.tint], startPoint: .top, endPoint: .bottom), in: Capsule())
-            .shadow(color: (finish ? Color(uiColor: .systemIndigo).mix(with: Color.tint, by: 0.5) : Color.tint).opacity(enabled ? 0.35 : 0), radius: 10, y: 6)
+            .shadow(color: (finish ? Color.tintEnd.mix(with: Color.tint, by: 0.5) : Color.tint).opacity(enabled ? 0.35 : 0), radius: 10, y: 6)
             .opacity(enabled ? 1 : 0.45)
             .animation(Motion.soft, value: enabled)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)

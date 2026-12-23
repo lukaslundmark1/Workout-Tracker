@@ -52,11 +52,11 @@ struct WeekStrip: View {
         let isToday = k == store.today, sel = k == store.selected
         let trained = store.hasSets(k)
         let planned = !trained && k >= store.today && !store.dayOf(k).items.isEmpty
-        let fg: Color = sel ? (isToday ? .white : Color.bg) : (isToday ? .red : .primary)
+        let fg: Color = sel ? (isToday ? .onTint : Color.bg) : (isToday ? .today : .primary)
         return Button { select(k) } label: {
             VStack(spacing: 4) {
                 Text(wd).font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(sel ? fg : (isToday ? Color.red : Color.label2))
+                    .foregroundStyle(sel ? fg : (isToday ? Color.today : Color.label2))
                 Text(verbatim: "\(Day0.dayOfMonth(k))").numFont(20, .bold, cap: 1.15).foregroundStyle(fg)   // seven side by side: they can only grow a little
                     .frame(height: 24)
                 ZStack {
@@ -70,8 +70,8 @@ struct WeekStrip: View {
             .background {
                 if sel {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .fill(isToday ? Color.red : Color.primary)
-                        .shadow(color: isToday ? Color.red.opacity(0.45) : .clear, radius: 8, y: 6)
+                        .fill(isToday ? Color.today : Color.primary)
+                        .shadow(color: isToday ? Color.today.opacity(0.45) : .clear, radius: 8, y: 6)
                         .matchedGeometryEffect(id: "sel", in: capsule)
                 }
             }

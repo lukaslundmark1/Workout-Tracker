@@ -13,15 +13,15 @@ struct SummaryView: View {
 
     var body: some View {
         let s = store.summary(day, g), u = store.units
-        NavigationStack {
+        ThemedStack {
             ScrollView {
                 VStack(spacing: 0) {
                     // Hero
-                    Image(systemName: "checkmark").font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "checkmark").font(.system(size: 34, weight: .bold)).foregroundStyle(Color.onTint)
                         .frame(width: 72, height: 72).background(Grad.done, in: Circle())
                         .shadow(color: Color.green.opacity(shown ? 0.45 : 0), radius: 14)
                         .scaleEffect(shown ? 1 : 0.4).opacity(shown ? 1 : 0)
-                        .background { Burst(trigger: burst, colors: [.green, Color(uiColor: .systemMint)], count: 14, from: 44, to: 70, length: 11, duration: 0.65) }
+                        .background { Burst(trigger: burst, colors: [.green, .greenEnd], count: 14, from: 44, to: 70, length: 11, duration: 0.65) }
                         .padding(.bottom, 12)
                     Text(day == store.today ? "Workout complete" : "Workout summary").font(.system(size: 34, weight: .bold)).tracking(-0.8)
                     Text("\(s.title) · \(Fmt.long(day))").font(.system(size: 15)).foregroundStyle(Color.label2).multilineTextAlignment(.center)
@@ -105,7 +105,7 @@ struct SummaryView: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 30)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color.bg)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Close")

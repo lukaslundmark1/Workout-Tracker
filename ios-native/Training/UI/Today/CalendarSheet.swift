@@ -70,10 +70,10 @@ struct CalendarDay: View {
         VStack(spacing: 3) {
             Text(verbatim: "\(Day0.dayOfMonth(k))")
                 .font(.rounded(18, isToday || highlighted ? .bold : .medium))
-                .foregroundStyle(highlighted ? .white : isToday ? Color.red : k < store.today ? Color.label2 : Color.primary)
+                .foregroundStyle(highlighted ? Color.onTint : isToday ? Color.today : k < store.today ? Color.label2 : Color.primary)
             ZStack {
-                if trained { Circle().fill(highlighted ? .white : Color.label2) }
-                else if planned { Circle().strokeBorder(highlighted ? .white : Color.label3, lineWidth: 1.5) }
+                if trained { Circle().fill(highlighted ? Color.onTint : Color.label2) }
+                else if planned { Circle().strokeBorder(highlighted ? Color.onTint : Color.label3, lineWidth: 1.5) }
             }
             .frame(width: 6, height: 6)
         }
@@ -110,7 +110,7 @@ struct CalendarSheet: View {
     @State private var pos: String?
 
     var body: some View {
-        NavigationStack {
+        ThemedStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     let startM = MonthGrid<EmptyView>.monthStart(start), firstDay = store.data.settings.weekStart
@@ -145,7 +145,7 @@ struct CalendarSheet: View {
                     }
                 }
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color.bg)
             .navigationTitle("Calendar")
             .navigationBarTitleDisplayMode(.inline)
         }

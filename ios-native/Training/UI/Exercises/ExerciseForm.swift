@@ -18,8 +18,8 @@ struct ExerciseForm: View {
     var body: some View {
         let ex = kept(exId.flatMap(store.exById))
         let fromDb = ex?.lib.flatMap { Library.byId($0) } != nil
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     TextField("Name", text: $f.name)
                         .font(.system(size: 20, weight: .semibold))
@@ -60,7 +60,7 @@ struct ExerciseForm: View {
                     Button(role: .cancel) { dismiss() } label: { Image(systemName: "xmark") }.accessibilityLabel("Cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { save() } label: { Image(systemName: "checkmark") }.accessibilityLabel("Save")
+                    Button(role: .confirm) { save() } label: { Image(systemName: "checkmark").foregroundStyle(Color.onTint) }.accessibilityLabel("Save")
                 }
             }
         }

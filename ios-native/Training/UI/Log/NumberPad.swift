@@ -134,7 +134,7 @@ struct NumberPad: View {
                 .frame(minWidth: 54).padding(.horizontal, 10).frame(height: 30)
                 .background {
                     if on {
-                        Capsule().fill(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.39, alpha: 1) : .white }))
+                        Capsule().fill(Color.padSeg)
                             .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                             .matchedGeometryEffect(id: "on", in: seg)
                     }

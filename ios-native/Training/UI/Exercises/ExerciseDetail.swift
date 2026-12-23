@@ -17,7 +17,7 @@ struct ExerciseDetail: View {
     var body: some View {
         let _ = Perf.body("ExerciseDetail")
         WhileThere(store.exById(exId)) { ex in
-            NavigationStack {
+            ThemedStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Picker("Show", selection: Binding(get: { stat }, set: { v in Haptics.select(); Motion.run { statRaw = v.rawValue } })) {
@@ -34,7 +34,7 @@ struct ExerciseDetail: View {
                     }
                     .padding(.horizontal, 16).padding(.bottom, 40)
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Color.bg)
                 .navigationTitle(mode == .detail ? ex.name : "History")
                 .navigationSubtitle(mode == .history ? ex.name : "")
                 .toolbar {

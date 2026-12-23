@@ -19,7 +19,7 @@ struct MoveSheet: View {
     private var name: String { store.groups(from).first { $0.id == group }?.name ?? "workout" }
 
     var body: some View {
-        NavigationStack {
+        ThemedStack {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 26, pinnedViews: []) {
@@ -29,7 +29,7 @@ struct MoveSheet: View {
                 }
                 .onAppear { proxy.scrollTo(Day0.add(from, 1 - Day0.dayOfMonth(from)), anchor: .top) }
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(Color.bg)
             .safeAreaInset(edge: .top, spacing: 0) {
                 Text("Tap the day \(name) should move to.")
                     .font(.system(size: 15)).foregroundStyle(Color.label2)

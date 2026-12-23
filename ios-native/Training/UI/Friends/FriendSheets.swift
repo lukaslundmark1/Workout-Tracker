@@ -15,8 +15,8 @@ struct AddFriendSheet: View {
     private var code: String { FriendsCore.cleanCode(text) }
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     TextField("ABC-123", text: $text)
                         .font(.system(size: 28, weight: .bold, design: .monospaced))
@@ -109,9 +109,9 @@ struct AcceptFriendSheet: View {
     var body: some View {
         let f = cloud.friends
         WhileThere(f.link(linkId)) { l in
-            NavigationStack {
+            ThemedStack {
                 let name = l.name(f.me)
-                List {
+                ThemedList {
                     Section {
                         HStack(spacing: 14) {
                             Avatar(name: name, size: 46)
@@ -162,8 +162,8 @@ struct GiftSheet: View {
     var body: some View {
         let f = cloud.friends
         WhileThere(f.giftsIn.first { $0.id == giftId }) { g in
-            NavigationStack {
-                List { content(g) }
+            ThemedStack {
+                ThemedList { content(g) }
                     .listStyle(.insetGrouped)
                     .navigationTitle("From \(g.fromName.isEmpty ? "a friend" : g.fromName)")
                     .navigationBarTitleDisplayMode(.inline)
@@ -256,8 +256,8 @@ struct SendPickSheet: View {
     var body: some View {
         let f = cloud.friends
         WhileThere(f.link(linkId)) { l in
-            NavigationStack {
-                List {
+            ThemedStack {
+                ThemedList {
                     if !store.data.plans.isEmpty {
                         Section("Plans") {
                             ForEach(store.plansSorted) { p in row(p.name, store.planSummary(p)) { send(.plan(p), l) } }
@@ -332,8 +332,8 @@ struct SendToSheet: View {
 
     var body: some View {
         let f = cloud.friends, accepted = f.accepted
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {} footer: { Text(summary).frame(maxWidth: .infinity).multilineTextAlignment(.center) }
                 if cloud.user == nil {
                     Section {

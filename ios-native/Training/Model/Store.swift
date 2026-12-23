@@ -127,6 +127,7 @@ final class Store {
             nextIdx = nil
             // Typed-but-unsaved numbers were in the old unit (here or on another device)
             if data.settings.units != oldValue.settings.units { drafts = [:]; edits = [:]; pad = nil }
+            if data.settings.accent != oldValue.settings.accent { Palette.shared.use(data.settings.accent) }
             schedCache = nil; dayMemo = [:]; scheduleSave(); onChange?()
             schedulePurge()
         }
@@ -206,6 +207,7 @@ final class Store {
         if persist && !Perf.fixture && data == nil && UserDefaults.standard.object(forKey: Store.sampleKey) == nil {
             UserDefaults.standard.set(self.data.plans.contains { $0.id == "sample-ppl" }, forKey: Store.sampleKey)
         }
+        if persist { Palette.shared.use(self.data.settings.accent) }   // before the first screen is drawn
         self.rest = Store.loadRest()
         if persist { self.pausedAt = (UserDefaults.standard.dictionary(forKey: "tt.paused") as? [String: Double]) ?? [:] }
         closeStaleSessions()
@@ -274,7 +276,7 @@ final class Store {
     /// An empty start that keeps this phone's preferences
     private func emptyData() -> AppData {
         var d = AppData()
-        d.settings.units = data.settings.units; d.settings.theme = data.settings.theme
+        d.settings.units = data.settings.units; d.settings.theme = data.settings.theme; d.settings.accent = data.settings.accent
         d.settings.weekStart = data.settings.weekStart; d.settings.defaultSets = data.settings.defaultSets
         return d
     }

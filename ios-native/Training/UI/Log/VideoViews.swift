@@ -21,7 +21,7 @@ struct LinkVideoSheet: View {
 
     var body: some View {
         let u = store.units
-        NavigationStack {
+        ThemedStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if sets.isEmpty {
@@ -47,7 +47,7 @@ struct LinkVideoSheet: View {
                                         ZStack {
                                             Circle().strokeBorder(on ? Color.tint : Color.label3, lineWidth: 2)
                                             Circle().fill(Color.tint).scaleEffect(on ? 1 : 0.3).opacity(on ? 1 : 0)
-                                            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.onTint)
                                                 .opacity(on ? 1 : 0)
                                         }
                                         .frame(width: 26, height: 26)
@@ -190,7 +190,7 @@ struct VideoPlayerSheet: View {
     var body: some View {
         // after unlinking the last video it stays while the sheet slides away
         let ids = kept(set?.v.flatMap { $0.isEmpty ? nil : $0 }) ?? []
-        NavigationStack {
+        ThemedStack {
             ZStack {
                 Color.black.ignoresSafeArea()
                 if ids.isEmpty {

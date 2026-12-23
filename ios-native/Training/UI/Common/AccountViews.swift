@@ -13,8 +13,8 @@ struct SignInSheet: View {
     @FocusState private var field: Int?
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     TextField("Email", text: $email)
                         .textContentType(.username)
@@ -39,7 +39,7 @@ struct SignInSheet: View {
                 }
                 Section {
                     Button { go() } label: {
-                        if busy { ProgressView().tint(.white) } else { Text(create ? "Create account" : "Sign in") }
+                        if busy { ProgressView().tint(Color.onTint) } else { Text(create ? "Create account" : "Sign in") }
                     }
                     .buttonStyle(PrimaryButton())
                     .disabled(busy)
@@ -109,8 +109,8 @@ struct SignOutSheet: View {
     @State private var busy = false
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     Toggle("Remove my training from this phone", isOn: $remove)
                         .tint(.green)
@@ -157,8 +157,8 @@ struct DeleteAccountSheet: View {
     @State private var exportURL: URL?
 
     var body: some View {
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     if let url = exportURL {
                         ShareLink(item: url) { Label("Export a copy first", systemImage: "square.and.arrow.down") }

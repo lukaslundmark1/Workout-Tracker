@@ -11,8 +11,8 @@ struct WorkoutsView: View {
 
     var body: some View {
         let _ = Perf.body("WorkoutsView")
-        NavigationStack {
-            List {
+        ThemedStack {
+            ThemedList {
                 Section {
                     Picker("Show", selection: Binding(get: { seg }, set: { v in Haptics.select(); Motion.run { seg = v } })) {
                         Text("Plans").tag("plans"); Text("Workouts").tag("workouts")
@@ -128,7 +128,7 @@ struct DayNumber: View {
     var now = false
     var body: some View {
         Text(verbatim: "\(n)").numFont(13)
-            .foregroundStyle(now ? Color.white : Color.label2)
+            .foregroundStyle(now ? Color.onTint : Color.label2)
             .frame(width: 26, height: 26)
             .background(now ? Color.tint : Color.fill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }

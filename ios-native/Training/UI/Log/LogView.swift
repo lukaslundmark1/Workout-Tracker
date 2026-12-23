@@ -25,7 +25,7 @@ struct LogView: View {
 
     var body: some View {
         let _ = Perf.body("LogView")
-        NavigationStack {
+        ThemedStack {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     // by place, not by exercise: a swap changes the page's contents, where a new page would fade in over the old one
