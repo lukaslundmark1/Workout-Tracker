@@ -25,6 +25,13 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - He wants it to feel native, not "websitey". That's why the app has its own number pad (iOS adds a toolbar and AutoFill to web inputs), spring animations and haptics.
 - Commit messages: a short summary line, then bullet points. Web releases: `v0.35: <what>`; β work: `native: <what>`; docs only: `docs: <what>`.
 
+## Keeping the handoffs good (Lukas asked for this, 2026-12-23)
+`ios-native/HANDOFF.md` (β) and `docs/WEB-HANDOFF.md` (web) are what the next session knows. Do this without being asked:
+- **Starting:** check the state it describes against `git log` / `git status` and the code before relying on it. Fix what's wrong.
+- **Finishing any work that changes what it says:** update it in the same commit. Correct facts in place instead of adding a dated note beside the old one. Say what wasn't checked, what's waiting for Lukas and what's next.
+- **Keep only what the next session needs:** state, open points, rules, traps, how to test. β's finished work goes in `ios-native/HANDOFF-HISTORY.md`, the why of a choice in `docs/DECISIONS.md`. Never drop a rule or trap just to make it shorter.
+- **Nothing worth telling the next session?** Leave it alone.
+
 ## Files
 - `index.html`: the page, all the CSS, and the Content-Security-Policy meta tag. **No inline `<script>` and no `onclick=""`**, because the CSP blocks them. All code lives in app.js.
 - `app.js`: all the code (one classic script). Rough order:
