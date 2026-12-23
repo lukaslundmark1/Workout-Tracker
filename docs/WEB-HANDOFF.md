@@ -39,8 +39,8 @@ His rules for this work:
   exercises get a real percentage in the summary, in both apps (DECISIONS → "Last time is one workout's sets").
 - **v0.36 (2026-12-23):** no muscle groups or equipment on screen, like β (DECISIONS → that name). Live; Lukas
   hasn't said how it feels yet.
-- **v0.37 (2026-12-23):** the pink theme, like β (Settings → Color; DECISIONS → "Pink theme"). Committed, **not pushed: waiting
-  for Lukas to try it**. His girlfriend uses the web app, so for this it matters more than β. All tests pass; blue is
+- **v0.37 (2026-12-23):** the pink theme, like β (Settings → Color; DECISIONS → "Pink theme"). Live (Lukas said push);
+  not heard yet how it looks on her phone. His girlfriend uses the web app, so for this it matters more than β. All tests pass; blue is
   pixel-identical to v0.36 on 17 of 18 screens (Settings has the new row). Not seen in pink: friends screens while signed in.
 - **Colours:** on a filled `--tint` / `--green` / `--today` use `var(--on-tint)`, not `#fff`; today's date is `--today`, not `--red`.
   No fixed colours in screens, and the pink block stays last in the CSS.
