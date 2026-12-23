@@ -37,8 +37,8 @@ His rules for this work:
   apps, and β's plan footnote says Move (DECISIONS → "Backups keep β's extras; β's plan footnote").
 - **v0.35.2 (2026-12-21):** last time, suggestions and PR chips use one workout's sets and match by set number, and bodyweight
   exercises get a real percentage in the summary, in both apps (DECISIONS → "Last time is one workout's sets").
-- **v0.36 (2026-12-23):** no muscle groups or equipment on screen, like β (DECISIONS → that name). **Committed, not pushed:**
-  Lukas tries it first. All dev tests pass.
+- **v0.36 (2026-12-23):** no muscle groups or equipment on screen, like β (DECISIONS → that name). Live; Lukas
+  hasn't said how it feels yet.
 - The list below is done. What's left is only what the web can't do (next section).
 - **Not yet heard:** how v0.35 feels on his iPhone (the calendar opening, the row press, pulling the pad down, the action
   sheets, the Settings menus). Ask first thing.
