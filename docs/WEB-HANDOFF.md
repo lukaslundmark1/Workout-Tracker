@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-12-23 after **v0.36**. **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
+Updated 2026-12-23 after **v0.37**. **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
 keep β's extras in both apps). Nothing from the list is open; the next session starts from Lukas's feedback (see the end). Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
@@ -39,6 +39,11 @@ His rules for this work:
   exercises get a real percentage in the summary, in both apps (DECISIONS → "Last time is one workout's sets").
 - **v0.36 (2026-12-23):** no muscle groups or equipment on screen, like β (DECISIONS → that name). Live; Lukas
   hasn't said how it feels yet.
+- **v0.37 (2026-12-23):** the pink theme, like β (Settings → Color; DECISIONS → "Pink theme"). Committed, **not pushed: waiting
+  for Lukas to try it**. His girlfriend uses the web app, so for this it matters more than β. All tests pass; blue is
+  pixel-identical to v0.36 on 17 of 18 screens (Settings has the new row). Not seen in pink: friends screens while signed in.
+- **Colours:** on a filled `--tint` / `--green` / `--today` use `var(--on-tint)`, not `#fff`; today's date is `--today`, not `--red`.
+  No fixed colours in screens, and the pink block stays last in the CSS.
 - The list below is done. What's left is only what the web can't do (next section).
 - **Not yet heard:** how v0.35 feels on his iPhone (the calendar opening, the row press, pulling the pad down, the action
   sheets, the Settings menus). Ask first thing.

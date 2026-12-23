@@ -332,6 +332,16 @@ async def main():
           eq('backup: set keeps w and v', [back.sets[0].w, back.sets[0].v], ['w1', ['ABC-1/L0/001']]);
           eq('backup: day keeps item w, moved, sessions', [back.days['2026-11-10'].items[0].w, back.days['2026-11-10'].workouts[0].moved, back.days['2026-11-10'].sessions], ['w1', true, { w1: { start: 1, end: 3 } }]);
           eq('backup: day keeps away', back.days['2026-11-12'].away, '2026-11-10');
+          // The pink theme (v0.37, β's testAccentInSettings): kept in a backup, junk dropped, blue writes nothing
+          const accent = a => cleanBackup(migrate({ exercises: [], days: {}, sets: [], settings: a === undefined ? {} : { accent: a } })).settings;
+          eq('accent: pink survives a backup', accent('pink').accent, 'pink');
+          eq('accent: junk is dropped', ['accent' in accent('<b>'), 'accent' in accent(7), 'accent' in accent()], [false, false, false]);
+          COLS.meta.set({ settings: { units: 'metric', theme: 'dark', weekStart: 1, defaultSets: 3, name: 'A', accent: 'pink' } });
+          applyTheme();
+          eq('accent: comes in through sync', [data.settings.accent, document.documentElement.dataset.accent], ['pink', 'pink']);
+          COLS.meta.set({ settings: { units: 'metric', theme: 'dark', weekStart: 1, defaultSets: 3, name: 'A' } });
+          applyTheme();
+          eq('accent: back to blue through sync', ['accent' in data.settings, document.documentElement.dataset.accent || null], [false, null]);
           return out;
         }''', [open(fx + 'messy-backup.json').read(), open(fx + 'messy-backup.cleaned-by-app-js.json').read()])
         bad = [r for r in res if not r[1]]

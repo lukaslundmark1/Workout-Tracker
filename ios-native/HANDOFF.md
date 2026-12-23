@@ -12,8 +12,8 @@ results; when docs and code disagree, the code wins.
 leave only a rule here, if there is one.
 
 ## Where things stand (2026-12-23)
-- **The last work is the pink theme** (23 Dec, DECISIONS → "Pink theme"): Settings → Color. Committed, **not pushed**; Lukas hasn't tried it
-  yet. 89 unit tests pass (iOS 27.2 Simulator). Not seen in pink: signed-in friends screens, plan editor, video player, Move sheet.
+- **The last work is the pink theme** (23 Dec, DECISIONS → "Pink theme"): Settings → Color. Pushed; Lukas hasn't said how it
+  feels yet. The web app has it as v0.37. 89 unit tests pass (iOS 27.2 Simulator). Not seen in pink: signed-in friends screens, plan editor, video player, Move sheet.
 - Before that: removing muscle groups and equipment from the screens (23 Dec, DECISIONS → that name), pushed; Lukas hasn't said
   how it feels yet. The web app has the same change as v0.36 (`../docs/WEB-HANDOFF.md`).
 - **On his phone:** `e0c41b4`, installed 23 Dec with `--force` (he asked), opens until **Wed 30 Dec 13:38**. It should renew itself
@@ -42,8 +42,7 @@ leave only a rule here, if there is one.
 - Mac logs: `/usr/bin/log show` (plain `log` in zsh is a built-in and silently finds nothing).
 
 ## Waiting for Lukas
-- **Pink theme:** his (and his girlfriend's) verdict, OK to push, then the same theme in the web app (keep `accent` when app.js cleans a backup; colours
-  from `Pink` in Theme.swift).
+- **Pink theme:** his verdict on β (he asked for the push before saying how it looks).
 - **Warn at the first failed renewal?** Offered, not answered. Today it only notifies with under a day left.
 - **Measure on his phone?** Offered 2026-12-12, no answer. Every number so far is from the Simulator (±15%). Only with his OK;
   in `-perfData` mode, ticking *today's* sets still writes the shared rest-stopwatch setting (the benchmark uses a past day).

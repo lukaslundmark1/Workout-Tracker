@@ -3086,11 +3086,13 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.36';
+const APP_VERSION = '0.37';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
+  const pink = data.settings.accent === 'pink';
+  if (pink) document.documentElement.dataset.accent = 'pink'; else delete document.documentElement.dataset.accent;
   const dark = data.settings.theme === 'dark' || (data.settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  const m = $('themeColor'); if (m) m.content = dark ? '#000000' : '#f2f2f7';
+  const m = $('themeColor'); if (m) m.content = pink ? (dark ? '#0c040d' : '#fde9f4') : dark ? '#000000' : '#f2f2f7';
 }
 
 // Save a backup file of all your data (share sheet on phones, download elsewhere)
@@ -3111,6 +3113,7 @@ async function exportBackup() {
 // Units, Appearance and Week starts on are menus, like β's Pickers in its Settings form
 const PREF_MENUS = { units: { label: 'Units', options: [['metric', 'kg'], ['imperial', 'lb']] },
                      theme: { label: 'Appearance', options: [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] },
+                     accent: { label: 'Color', options: [['blue', 'Blue'], ['pink', 'Pink']] },   // saved as accent: 'pink'; blue = no accent (like β)
                      weekStart: { label: 'Week starts on', options: [[1, 'Monday'], [0, 'Sunday']] } };
 const ICON_UPDOWN = svg('<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>', 14, 2.4);
 /* A small menu drawn like iOS's: it grows out of the value you tapped, a ✓ on the current choice; tapping outside closes it */
@@ -3186,11 +3189,11 @@ function renderSettings() {
   name.oninput = () => { st.name = name.value; save(); syncMyNameSoon(); app.querySelector('.avatar').textContent = (name.value.trim()[0] || '?').toUpperCase(); };
   app.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => {
     const key = b.dataset.menu;
-    openMenu(b.querySelector('.mval'), PREF_MENUS[key].options, st[key], v => {
-      if (st[key] === v) return;
-      st[key] = v;
+    openMenu(b.querySelector('.mval'), PREF_MENUS[key].options, st[key] || PREF_MENUS[key].options[0][0], v => {
+      if ((st[key] || PREF_MENUS[key].options[0][0]) === v) return;
+      if (key === 'accent' && v === 'blue') delete st.accent; else st[key] = v;
       if (key === 'units') state.drafts = {};            // typed-but-unsaved numbers were in the old unit
-      if (key === 'theme') applyTheme();
+      if (key === 'theme' || key === 'accent') applyTheme();
       if (key === 'weekStart') state.weekStart = startOfWeek(parse(state.selected));
       save(); state.pending = null; render();
     });
@@ -3781,6 +3784,7 @@ function cleanBackup(d) {
     plans: (Array.isArray(d.plans) ? d.plans : []).map(cleanPlan).filter(Boolean),
     activePlan: ap,
     settings: { units: cl.oneOf(settings.units, ['metric', 'imperial'], 'metric'), theme: cl.oneOf(settings.theme, ['system', 'light', 'dark'], 'system'),
+      ...(settings.accent === 'pink' ? { accent: 'pink' } : {}),
       weekStart: cl.oneOf(settings.weekStart, [0, 1], 1), defaultSets: cl.int(settings.defaultSets, 1, 10, 3), name: cl.text(settings.name, 40),
       ...(settings.code ? { code: cl.text(settings.code, 8).replace(/[^A-Z0-9]/g, '') } : {}) },
   };
@@ -3797,7 +3801,8 @@ function cleanLibEntry(docId, d) {
 // Remove your training from this phone (your cloud copy is untouched unless you deleted your account)
 async function wipeDevice(uid) {
   clearTimeout(saveSyncNow.t); saveSyncNow.t = null; cloud.sync = null;   // nothing may be written back after this
-  const keep = { units: data.settings.units, theme: data.settings.theme, weekStart: data.settings.weekStart, defaultSets: data.settings.defaultSets };
+  const keep = { units: data.settings.units, theme: data.settings.theme, weekStart: data.settings.weekStart, defaultSets: data.settings.defaultSets,
+    ...(data.settings.accent ? { accent: data.settings.accent } : {}) };
   try {
     ['tt.v1', 'tt.owner', 'tt.rest', 'tt.lib', 'tt.sync.' + uid, 'tt.v1.' + uid].forEach(k => localStorage.removeItem(k));
     Object.keys(localStorage).filter(k => k.startsWith(SKEY)).forEach(k => localStorage.removeItem(k));   // the sets, kept per month

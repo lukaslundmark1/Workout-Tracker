@@ -263,7 +263,7 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
-## Pink theme (β, 2026-12-23, Lukas, for his girlfriend)
+## Pink theme (both apps, web v0.37, 2026-12-23, Lukas, for his girlfriend)
 - **Settings → Color: Blue (default) or Pink**, separate from Appearance: pink has its own light and dark. He chose from five
   looks on the real screens (Blush, Hot pink, Sakura, Berry night, Rose gold): "mix 2 and 4, light mode can have slightly more
   pink", then the **even mix** of three.
@@ -273,8 +273,9 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
   records stay orange. Text and ticks on the bright pink of dark mode are dark plum: white was too faint.
 - **It's part of the synced settings** (like Appearance), so it follows the account. Blue writes nothing, so documents and backups
   of everyone else are unchanged.
-- The app icon and the launch screen stay as they are. The web app doesn't have the theme yet: it keeps `accent` through sync, but
-  importing a backup *in the web app* drops it (its backup cleaning lists the known settings).
+- The app icon and the launch screen stay as they are.
+- **Web:** `applyTheme()` sets `data-accent="pink"` on the page and one block at the end of the CSS swaps the colour variables
+  (the same values as `Pink` in β's Theme.swift: change both together). His girlfriend uses the web app.
 
 ## No muscle groups or equipment on screen (both apps, web v0.36, 2026-12-23, Lukas)
 - He never used them and they looked clunky. From options for each part he chose: the exercise database is **just search, A–Z**
