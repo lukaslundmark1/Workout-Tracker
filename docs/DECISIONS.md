@@ -246,7 +246,7 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
   motion, PRs shown in their set row (no pop-up), the per-workout bar without a "5/12 sets" count, and toned-down confetti (small
   one-colour streak bursts instead).
 - Heavy rounded digits for numbers; done/PR tinted set boxes; gradients on the existing colour meanings; bursts on tick, PR and the
-  summary; rolling digits; rows landing when an exercise opens; one-shot icon hops. Off with Reduce Motion. Details in ios-native/HANDOFF.md.
+  summary; rolling digits; rows landing when an exercise opens; one-shot icon hops. Off with Reduce Motion. Details in ios-native/HANDOFF-HISTORY.md.
 - Review fixes he picked: darker done gradient in light mode, week-strip dates grow less at large text. VoiceOver: not a concern for him.
 
 ## Fully native app: PRs per set and last week's values (2026-11-20, Lukas)

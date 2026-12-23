@@ -52,7 +52,7 @@ His rules for this work:
 ### ✅ Step 2 · v0.32: the "Scoreboard that plays" look (done, see DECISIONS)
 β reference: `UI/Theme.swift` (`Font.num`, `numFont`, `NumText`, `Grad`, `Burst`, `BounceOnce`, `Motion`), `UI/Log/SetRow.swift`
 (tints, roll, PR chip), `UI/Log/LogView.swift` (`LandIn`), `UI/Today/DayExerciseList.swift` (`PRSticker`, `WorkoutBar`),
-`UI/Summary/SummaryView.swift`. Rules from β's HANDOFF → "Look": flourish only in moments, one-shot animations, always a
+`UI/Summary/SummaryView.swift`. Rules from β's HANDOFF-HISTORY → "Look": flourish only in moments, one-shot animations, always a
 Reduce Motion path, every gradient checked on white.
 - **Numbers:** heavy SF Rounded digits everywhere numbers show (`--rounded`, weight 800–900, tabular). Text like
   "70 kg × 8, 8, 7 · 1 to go": digits bold, words smaller and grey, "×" grey (β's `NumText`). Today rows, Last time, set boxes,
