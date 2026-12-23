@@ -13,7 +13,7 @@ leave only a rule here, if there is one.
 
 ## Where things stand (2026-12-23)
 - The last work was removing muscle groups and equipment from the screens (23 Dec, DECISIONS → "No muscle groups or equipment on
-  screen"): **committed, not pushed**, waiting for Lukas to try it. Before it: the bug-fix pass of 21 Dec, pushed, web v0.35.2 live.
+  screen"): pushed, but Lukas hasn't said how it feels yet. Before it: the bug-fix pass of 21 Dec, pushed, web v0.35.2 live.
   87 unit tests pass (iOS 27.2 Simulator).
 - **Next after his OK:** the same change in the web app, as its own release (that entry says what differs there).
 - **On his phone:** `bc0a22b`, installed 21 Dec, opens until **Mon 28 Dec 22:21**. It should renew itself from 25 Dec on.
