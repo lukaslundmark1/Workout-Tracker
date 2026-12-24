@@ -304,6 +304,34 @@ JS = r"""(() => {
   eq('search: several words', found('glutes machine').sort(), ['Glute kickback machine', 'Hip abduction', 'Machine hip thrust']);
   eq('search: short text only looks at names', found('ba').every(n => normName(n).includes('ba')), true);
   eq('videos: untick + tick again keeps them', data.sets[0] && data.sets[0].v, ['local:x']);
+  {
+  // DayGroupsTests: adding into a workout, swapping, deleting a workout (β 2026-12-11, web v0.38)
+  const wstore = plan => fresh({ exercises: ['bench', 'squat', 'curl', 'row'].map(id => ({ id, name: id })),
+    workouts: [{ id: 'push', name: 'Push', items: [{ exId: 'bench', sets: 3 }, { exId: 'squat', sets: 2 }] }, { id: 'legs', name: 'Legs', items: [{ exId: 'squat', sets: 4 }] }, { id: 'pull', name: 'Pull', items: [{ exId: 'row', sets: 3 }] }],
+    days: {}, sets: [], ...(plan ? { plans: [{ id: 'pl', name: 'PL', weeks: 0, days: [{ workoutId: 'push' }, { workoutId: null }, { workoutId: 'pull' }, { workoutId: null }] }], activePlan: { planId: 'pl', begin: K, start: K } } : {}) });
+  const exs = () => dayOf(K).items.map(i => i.exId), gn = () => groups(K).map(g => g.name);
+  wstore(true); addExercise('curl', K, 'push');
+  eq('add into a workout', [gn(), exs(), dayOf(K).items[2].sets], [['Push'], ['bench', 'squat', 'curl'], data.settings.defaultSets]);
+  addExercise('curl', K); eq('add from Today: Other exercises', gn(), ['Push', 'Other exercises']);
+  addExercise('row', K, 'legs'); eq('add to a workout that is not on the day', dayOf(K).items.filter(i => i.exId === 'row').map(i => i.w), ['']);
+  eq('add: still the plan\'s day', dayLabel(K), 'Push · PL, day 1 of 4');
+  wstore(); addWorkout('push', K); swapExercise('bench', 'row', 'push', K);
+  eq('swap: same place, sets and workout', dayOf(K).items.map(i => [i.exId, i.sets, i.w]), [['row', 3, 'push'], ['squat', 2, 'push']]);
+  eq('swap: the saved workout stays', woById('push').items.map(i => i.exId), ['bench', 'squat']);
+  swapExercise('row', 'squat', 'push', K); eq('swap: not for one already in the workout', exs(), ['row', 'squat']);
+  state.drafts['squat|' + K + '|push'] = { 0: { w: '100', r: '5' } }; toggleSet(K, 1, 0);
+  eq('swap: not once a set is logged', [canSwap('squat', 'push', K), swapExercise('squat', 'curl', 'push', K), exs()], [false, false, ['row', 'squat']]);
+  wstore(true); swapExercise('bench', 'curl', 'push', K);
+  eq('swap on a planned day keeps the plan', [exs(), dayLabel(K), planDayFor(add(K, 2)).workout.id], [['curl', 'squat'], 'Push · PL, day 1 of 4', 'pull']);
+  wstore(); addWorkout('push', K); addWorkout('legs', K); addExercise('curl', K);
+  state.drafts['squat|' + K + '|legs'] = { 0: { w: '100', r: '5' } }; toggleSet(K, dayOf(K).items.findIndex(i => i.w === 'legs'), 0);
+  state.drafts['squat|' + K + '|push'] = { 0: { w: '60', r: '8' } }; toggleSet(K, dayOf(K).items.findIndex(i => i.exId === 'squat' && i.w === 'push'), 0);
+  removeGroup('legs', K);
+  eq('delete workout: its sets go, the rest stays', [gn(), setsOf('squat', K).map(s => s.weight), Object.keys(sessions(K))], [['Push', 'Other exercises'], [60], ['push']]);
+  removeGroup('', K); eq('delete Other exercises', gn(), ['Push']);
+  wstore(true); removeGroup('push', K);
+  eq('delete a planned workout: the day is skipped', [dayLabel(K), planDayFor(add(K, 2)).workout.id, planDayFor(add(K, 4)).workout.id], ['Rest day · PL, day 1 of 4', 'pull', 'push']);
+  }
   return out;
 })()"""
 

@@ -263,6 +263,25 @@ Lukas asked to see what the app would be like fully rebuilt for iOS (`docs/NATIV
 - **Suggested values:** a row keeps its own set from last time when you tick the set above it (it used to copy the set
   just ticked). Only a row with no set of its own last time copies the closest done set above it, then last time's last set.
 
+## Web app: Swap, Delete workout, add into a workout, and safer sync (v0.38, 2026-12-24, Lukas)
+Lukas: "the web app should be as identical as possible to the β app when it comes to features. Look for bugs as well and fix the root cause."
+- **The same as β** (rules: "Fully native app: Swap, Delete workout, add into a workout"): Swap next to Add a note, a red trash can
+  next to Move, "Add exercise" on the last page goes into that page's workout. β's own test cases run in `dev/test-shared.py`.
+- **Adding and swapping from the exercise screen is a sheet over it** (database included), as in β, so it also works on a day opened from
+  History. Today's "Add exercise / workout" stays a page; it now searches workouts too and lists their exercises.
+- **Dragging a row** uses β's maths (`Reorder`): exactly under the finger, glides into its place. "Delete" is a trash can again after 3 s.
+- **Smaller ones:** import asks with what's in the backup, errors under their field, the chart and Plans | Workouts are remembered
+  (`tt.stat`, `tt.wSeg`), β's note sheet, Cancel on a new exercise goes back to the sheet it came from, a new workout can be sent.
+- **Sync could empty an account.** What's missing on a device counts as deleted by you, and the web trusted what was last synced even when
+  the data had been replaced (someone else signed in and out with "Remove") or couldn't be read. Now that record is only used when the
+  data is that account's and loaded whole; otherwise everything is downloaded and merged. β had the first half already.
+- **Also fixed at the root:** a first download that failed or was still running could overwrite the account's settings (nothing is sent
+  until all of it is here); after switching accounts the phone's storage kept the other person's data; changes that arrived while a sheet
+  was open were never drawn (`bgRender` waits instead of callers skipping it); edits to a set or note that sync had just replaced were
+  lost; numbers typed in kg were read as lb when another device switched units; deleting an account that failed half-way stopped sync; a
+  friend's page that couldn't load retried without end; odd gifts could break the Friends tab (cleaned on arrival: `cleanGift`,
+  `cleanLink`); quick deletes in a row were ignored; the database's Edit mode stuck after pulling it down.
+
 ## Pink theme (both apps, web v0.37, 2026-12-23, Lukas, for his girlfriend)
 - **Settings → Color: Blue (default) or Pink**, separate from Appearance: pink has its own light and dark. He chose from five
   looks on the real screens (Blush, Hot pink, Sakura, Berry night, Rose gold): "mix 2 and 4, light mode can have slightly more
@@ -349,7 +368,7 @@ Lukas asked for animation fluidity and performance at least 100× better, or pro
 - **Dragging rows like Apple's lists:** the row you hold always stays exactly under your finger and the others move out of
   its way (Lukas: the earlier version, where the held row moved with the list, looked buggy). It lifts (grows a little,
   shadow fades in) and on letting go glides into its place while lowering, like iOS. Lukas: "feels right".
-- β only for now; the web app has neither Swap nor Delete workout. No data format change.
+- No data format change. The web app has the same since v0.38.
 
 ## Backups keep β's extras; β's plan footnote (web v0.35.1, 2026-12-01, Lukas)
 - **Importing a backup keeps β's extras in both apps** (it used to drop them, so a restored backup lost which workout each set

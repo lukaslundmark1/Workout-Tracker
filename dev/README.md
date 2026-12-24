@@ -24,6 +24,10 @@ Set `window.__failCommit = true` to make batch writes fail like a rules rejectio
   hold workouts, Move, per-workout timers, pause, the summary), using β's own test cases from `ios-native/TrainingTests`
   (LogicTests, DayGroupsTests, SessionTests). The page's clock is fixed to 2026-11-11 like β's tests. Must say `N/N passed`.
 - `test-send.py`: end-to-end sending/receiving of workouts and plans (mock server).
+- `test-day.py [port]`: Swap, adding into a workout, Delete workout, dragging rows, quick deletes, Settings → Import, through the screens.
+- `test-sync.py [mock port]`: accounts and sync on the mock server: switching accounts, a failed or slow first download, lost local
+  data, changes arriving while something is open, odd gifts. (`sessionStorage.__keep`, `__offline`, `__slow`, `__failGetDocs`: see mock-firebase.js.)
+- `test-sync-emulator.py`: the most important of those with the real Firebase SDK and rules, in the local emulators.
 - `test-schedule.py`: Upper/Lower plan scenarios for Move (v0.33), two workouts on a day, fold, Finish per workout and the
   pausable timer, driven through the screens; prints each result with the expected one in brackets.
 - `test-numpad.py`: the number pad (typing, ±, Next, ticking, editing a done set, hardware keys).

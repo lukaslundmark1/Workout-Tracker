@@ -50,7 +50,9 @@ leave only a rule here, if there is one.
   Follow "ask first" until he picks one, then make the files agree.
 - **"Before every push" in `../CLAUDE.md` → Testing** lists web checks only. Does he want them for β-only pushes too?
 - **Not heard yet:** how the speed-ups (12 Dec) and the PR chips on the phone feel (too many orange rows?), History → day.
-- The web app has no Swap or Delete workout, and its last-page add goes to Other exercises. Port them if he asks.
+- **A rare way to lose an account, found 2026-12-24, not fixed in β:** if `training.json` can't be read, `Store.init` starts with the sample
+  training while `tt.owner` still matches, so `claimLocalData` returns true and the old `sync.<uid>.json` makes everything look deleted.
+  Fix like the web app's `loadedWhole` (v0.38): remember that loading failed and do a full merge.
 
 ## Rules for changes
 **Sheets and pop-ups**
@@ -204,7 +206,7 @@ Do it today, black sheets in dark mode. He chose to keep the red trash on every 
   recognised on old installs by its `sample-ppl` plan) is replaced by an empty start, never uploaded.
 - **Safety fix not in the web app:** the remembered sync state is used only if the phone's data already belonged to that
   account; otherwise it does a full merge. In the web app, signing in again after another account wiped the phone would
-  use the stale state, see everything as deleted and tombstone the whole account. (Web app not changed; Lukas was told.)
+  use the stale state, see everything as deleted and tombstone the whole account. (The web app does the same since v0.38.)
 - Incoming changes replace `store.data` but keep the number pad and typed values; a units change (from any device)
   clears typed values, like the web app.
 

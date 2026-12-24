@@ -11,18 +11,21 @@ const monthSame = (m, g) => {
   for (let i = 0; i < g.length; i++) { const x = g[i]; if (o.refs[i] !== x || o.v[i * 3] !== x.weight || o.v[i * 3 + 1] !== x.reps || o.v[i * 3 + 2] !== x.slot) return false; }
   return true;
 };
+let loadedWhole = true;   // false: this device's copy was missing or partly unreadable (then what was last synced says nothing about it, see startSync)
 function load() {
   let d = null;
-  try {
-    d = JSON.parse(localStorage.getItem(KEY));
-    if (d && Array.isArray(d.setMonths)) {
-      const sets = [];
-      for (const m of d.setMonths) { const g = JSON.parse(localStorage.getItem(SKEY + m)) || []; savedMonths.set(m, monthSig(g)); for (const x of g) sets.push(x); }
-      d.sets = sets;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (d && Array.isArray(d.setMonths)) {
+    const sets = [];
+    for (const m of d.setMonths) {
+      // A month that can't be read doesn't take the others with it
+      try { const g = JSON.parse(localStorage.getItem(SKEY + m)); if (!Array.isArray(g)) throw 0; savedMonths.set(m, monthSig(g)); for (const x of g) sets.push(x); }
+      catch (e) { loadedWhole = false; }
     }
-  } catch (e) { d = null; savedMonths.clear(); }
+    d.sets = sets;
+  }
   if (d) delete d.setMonths;
-  if (!d || !d.exercises) d = { exercises: [], days: {}, sets: [] };
+  if (!d || !d.exercises || !d.sets) { d = { exercises: [], days: {}, sets: [] }; loadedWhole = false; }
   return migrate(d);
 }
 function migrate(d) {
@@ -210,9 +213,13 @@ const plusLead = `<span class="plus">${ICON_PLUS}</span>`;
 const ICON_TRASH = svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>', 20, 1.9);
 const ICON_GRIP = svg('<path d="M5 9h14M5 15h14"/>', 20, 2.2);
 const ICON_NOTE = svg('<path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12.5 6.5l5 5"/>', 17, 2);
+const ICON_SWAP = svg('<path d="M4 8.5h15M15 4.5l4 4-4 4"/><path d="M20 15.5H5M9 11.5l-4 4 4 4"/>', 17, 2);
 const ICON_TIMER = svg('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>', 18, 2);
 
 /* ================= State & routing ================= */
+// A choice kept on this device: what was stored, or the first option
+function remembered(key, options) { let v = null; try { v = localStorage.getItem(key); } catch (e) {} return options.includes(v) ? v : options[0]; }
+const remember = (key, v) => { try { localStorage.setItem(key, v); } catch (e) {} return v; };
 const state = {
   tab: 'today',
   views: { today: 'day', workouts: 'wList', exercises: 'eList', friends: 'friends', settings: 'settings' },
@@ -228,7 +235,8 @@ const state = {
   pickerQuery: '',
   exQuery: '',
   detailExId: null,
-  stat: 'e1rm',
+  stat: remembered('tt.stat', ['e1rm', 'heaviest', 'volume', 'reps']),      // the chart shown and the Workouts tab's side: remembered on this device (β)
+  wSeg: remembered('tt.wSeg', ['plans', 'workouts']),
   draft: null,        // workout being edited
   sheet: null,        // open bottom sheet
   drafts: {},         // unsaved values typed into set rows: { 'exId|date|group': { slot: {w, r} } }
@@ -238,6 +246,7 @@ const TAB_ROOT = { today: 'day', workouts: 'wList', exercises: 'eList', friends:
 
 function render() {
   bgPending = false;
+  if (state.views[state.tab] !== 'lib') state.libEdit = false;   // (also when the database was pulled down to close while editing)
   if (typeof purgeStalePlanDays === 'function') purgeStalePlanDays();
   const VIEWS = { day: renderDay, log: renderLog, dlog: renderLog, summary: renderSummary, history: renderHistory, picker: renderPicker, calendar: renderCalendar,
                   wList: renderWorkoutList, wEdit: renderWorkoutEdit, pView: renderPlanView, pEdit: renderPlanEdit, eList: renderExerciseList, eDetail: renderExerciseDetail,
@@ -260,7 +269,8 @@ function render() {
   state.justTicked = null; state.justUnticked = null; state.newRow = null; state.soft = null;
 }
 /* Redraws that come from the background (sync, sign-in, friends, the shared database) wait until nothing is moving:
-   no finger on the screen, no scroll still gliding, no screen sliding in, number pad closed. Several in a row become one.
+   no finger on the screen, no row being dragged, no scroll still gliding, no screen sliding in, number pad and sheets closed,
+   nothing being typed. Several in a row become one.
    (Redrawing mid-swipe or mid-scroll makes things jump; this is what keeps it feeling solid.) */
 let touching = 0, lastScroll = 0, bgPending = false, bgTimer = 0;
 document.addEventListener('touchstart', e => { touching = e.touches.length; }, { passive: true, capture: true });
@@ -270,7 +280,7 @@ const bgLater = ms => { clearTimeout(bgTimer); bgTimer = setTimeout(flushBg, ms)
 function bgRender() { bgPending = true; bgLater(0); }
 function flushBg() {
   if (!bgPending) return;
-  if (touching || np || performance.now() - lastScroll < 150 || behindBusy || document.querySelector('body > .ghost, .sheet-ghost')) return bgLater(200);
+  if (touching || dragLive || collapsing || np || state.sheet || typingField(document.activeElement) || performance.now() - lastScroll < 150 || behindBusy || document.querySelector('body > .ghost, .sheet-ghost, .asheet.on')) return bgLater(200);
   bgPending = false;
   render();
 }
@@ -681,47 +691,55 @@ const searchHTML = (id, ph) => `<label class="search">${ICON_SEARCH}<input id="$
 let dragLive = false, sortEndedAt = -Infinity;   // a row is being dragged (day swipes hold still) / when the last drag ended
 document.addEventListener('click', e => { if (performance.now() - sortEndedAt < 450) { e.stopPropagation(); e.preventDefault(); } }, true);
 function makeSortable(list, onMove, opts = {}) {
+  // The maths is β's `Reorder`: the row's top follows the finger exactly, between the first and the last place, and it passes a
+  // neighbour once its top is beyond that neighbour's middle. Letting go, it glides into its place while it lowers.
   const begin = (row, y0) => {
-    const rows = [...list.querySelectorAll(':scope > .drag-row')];
+    if (dragLive) return null;   // the last one is still settling
+    const rows = [...list.querySelectorAll(':scope > .drag-row:not(.collapsing)')];
     const from = rows.indexOf(row);
-    const rects = rows.map(r => r.getBoundingClientRect());
-    const h = rects[from].height;
+    if (from < 0) return null;
+    const hs = rows.map(r => r.getBoundingClientRect().height), sum = a => a.reduce((x, y) => x + y, 0);
+    const tops = hs.map((_, i) => sum(hs.slice(0, i))), start = tops[from], end = sum(hs) - hs[from];
+    const others = rows.map((_, i) => i).filter(i => i !== from);
+    const slot = n => sum(others.slice(0, n).map(i => hs[i]));   // the top of place n
+    const lift = reduceMotion() ? '' : ' scale(1.03)';
     let to = from;
     haptic('impact');
     dragLive = true;
     list.classList.add('sorting');
     row.classList.add('dragging');
-    row.style.transform = 'scale(1.03)';
+    row.style.transform = `translateY(0)${lift}`;
     return {
       move(y) {
-        const dy = Math.max(rects[0].top - rects[from].top - h * .6, Math.min(rects[rows.length - 1].top - rects[from].top + h * .6, y - y0));
-        row.style.transform = `translateY(${dy}px) scale(1.03)`;
-        const center = rects[from].top + h / 2 + dy, was = to;
-        to = from;
-        rows.forEach((r, j) => {
-          const mid = rects[j].top + rects[j].height / 2;
-          if (j > from && center > mid) to = j;
-          if (j < from && center < mid && to === from) to = j;
-        });
-        if (to !== was) haptic();   // a tick each time the row passes another
-        rows.forEach((r, j) => {
-          if (j === from) return;
-          const shift = (from < to && j > from && j <= to) ? -h : (to < from && j >= to && j < from) ? h : 0;
-          r.style.transform = shift ? `translateY(${shift}px)` : '';
+        const top = Math.min(Math.max(start + y - y0, 0), Math.max(0, end)), was = to;
+        row.style.transform = `translateY(${top - start}px)${lift}`;
+        to = others.filter(i => slot(others.indexOf(i)) + hs[i] / 2 < top).length;
+        if (to === was) return;
+        haptic();   // a tick each time the row passes another
+        others.forEach((i, n) => {
+          const shift = slot(n) + (n >= to ? hs[from] : 0) - tops[i];
+          rows[i].style.transform = shift ? `translateY(${shift}px)` : '';
         });
       },
       up() {
-        dragLive = false; sortEndedAt = performance.now();
-        list.classList.remove('sorting');
-        if (to !== from) { haptic('impact'); onMove(from, to); }
-        else { row.classList.remove('dragging'); rows.forEach(r => { r.style.transform = ''; }); }
+        sortEndedAt = performance.now();
+        haptic('impact');
+        const ms = reduceMotion() ? 0 : 300;
+        row.style.transition = `transform ${ms}ms var(--ease-soft), box-shadow ${ms}ms ease`;
+        row.style.transform = `translateY(${slot(to) - start}px)`; row.style.boxShadow = 'none';
+        setTimeout(() => {
+          dragLive = false;
+          list.classList.remove('sorting');
+          if (to !== from) return onMove(from, to);
+          row.classList.remove('dragging'); row.style.cssText = '';
+        }, ms);
       },
     };
   };
   list.querySelectorAll('.drag-row .grip').forEach(grip => {
     grip.addEventListener('pointerdown', e => {
       e.preventDefault();
-      const d = begin(grip.closest('.drag-row'), e.clientY);
+      const d = begin(grip.closest('.drag-row'), e.clientY); if (!d) return;
       grip.setPointerCapture(e.pointerId);
       const move = ev => d.move(ev.clientY);
       const up = () => {
@@ -883,13 +901,27 @@ const sameSet = (i, sets) => new Set(sets.map(s => s.slot)).size === sets.length
 // All sets logged in a group on a day
 function groupSets(k, g) { const d = dayOf(k); return setsOn(k).filter(s => groupOf(s, d) === g); }
 
-// A single exercise goes in Other exercises
-function addExercise(exId, k) {
+// A single exercise goes in Other exercises (from Today), or at the end of a workout that's on the day (from the exercise
+// screen's last page)
+function addExercise(exId, k, g = OTHER) {
   const d = ensureDay(k);
-  if (d.items.some(i => i.exId === exId && i.w === OTHER)) return;
-  d.items.push({ exId, sets: data.settings.defaultSets, w: OTHER });
+  if (g !== OTHER && !d.workouts.some(w => w.id === g)) g = OTHER;
+  if (d.items.some(i => i.exId === exId && i.w === g)) return;
+  d.items.push({ exId, sets: data.settings.defaultSets, w: g });
   data.days[k] = normalized(d);
   haptic('impact');
+}
+// Swap an exercise for another on this day only, in the same place with the same number of sets. Only while nothing is logged
+// for it in that workout; the saved workout doesn't change.
+const canSwap = (exId, g, k) => dayOf(k).items.some(i => i.exId === exId && i.w === g) && !gSets(exId, k, g).length;
+function swapExercise(exId, to, g, k) {
+  if (to === exId || !exById(to) || !canSwap(exId, g, k) || dayOf(k).items.some(i => i.exId === to && i.w === g)) return false;
+  const d = ensureDay(k);
+  d.items = d.items.map(i => (i.exId === exId && i.w === g ? { ...i, exId: to } : i));
+  delete state.drafts[exId + '|' + k + '|' + g];
+  if (np && np.exId === exId && np.g === g && state.selected === k) padHide();
+  haptic('success');
+  return true;
 }
 // A workout becomes its own group (once per day)
 function addWorkout(wId, k) {
@@ -917,6 +949,12 @@ function removeExercise(exId, g, k) {
   delete state.drafts[exId + '|' + k + '|' + g];
   if (rest && rest.date === k && rest.exId === exId && !setsOf(exId, k).length) stopRest();
   if (!data.days[k].items.length) clearEmptyDay(k, true);
+}
+// Take a whole workout (or Other exercises) off a day, with any sets logged in it. The same as removing its exercises one by
+// one: an emptied planned day is skipped, nothing else in the plan moves.
+function removeGroup(g, k) {
+  for (const exId of dayOf(k).items.filter(i => i.w === g).map(i => i.exId)) removeExercise(exId, g, k);
+  state.collapsed.delete(k + '|' + g);
 }
 // Put a group's exercises in this order (after dragging one)
 function reorderExercises(k, g, ids) {
@@ -1054,6 +1092,7 @@ function renderDay() {
             ${lineOpen ? `<span class="wg-line open ${finished ? 'fin' : ''}">${lineOpen}</span>` : ''}<span class="wg-line shut ${finished ? 'fin' : ''}">${lineShut}</span></span>
         </button>
         ${canMove(k, g) ? `<button class="capsule glass wg-move" data-move="${esc(g)}" aria-label="Move ${esc(gr.name)} to another day">${ICON_CAL_S} Move</button>` : ''}
+        ${(() => { const c = k === state.selected && state.pending === 'gdel:' + g; return `<button class="trash wg-del ${c ? 'confirm' : 'glass'}" data-gdel="${esc(g)}" aria-label="${c ? `Delete ${esc(gr.name)} and its logged sets` : `Delete ${esc(gr.name)} from this day`}">${c ? 'Delete' : ICON_TRASH}</button>`; })()}
       </div>
       ${bar}
       <div class="wg-body"><div class="wg-in">
@@ -1116,13 +1155,18 @@ function renderDay() {
   });
   app.querySelectorAll('#dayPager [data-trash]').forEach(b => b.onclick = () => {
     const exId = b.dataset.trash, g = b.dataset.g, key = 'trash:' + exId + '|' + g;
-    if (gSets(exId, k, g).length > 0 && state.pending !== key) { haptic('warn'); state.pending = key; return render(); }
-    haptic('impact');
-    collapseOut(b.closest('.cell-wrap'), () => { removeExercise(exId, g, k); save(); state.pending = null; render(); });
+    if (gSets(exId, k, g).length > 0 && state.pending !== key) return arm(key);
+    collapseOut(b.closest('.cell-wrap'), () => { removeExercise(exId, g, k); save(); state.pending = null; });
+  });
+  // The whole workout off this day: one tap, or asked once more when sets are logged (they go too)
+  app.querySelectorAll('#dayPager [data-gdel]').forEach(b => b.onclick = () => {
+    const g = b.dataset.gdel, key = 'gdel:' + g;
+    if (groupSets(k, g).length > 0 && state.pending !== key) return arm(key);
+    collapseOut(b.closest('.wgroup'), () => { removeGroup(g, k); save(); state.pending = null; });
   });
   // Reorder within a workout only
   app.querySelectorAll('#dayPager .wg-list').forEach(list => makeSortable(list, (from, to) => {
-    const ids = [...list.querySelectorAll(':scope > .drag-row')].map(r => r.dataset.row);
+    const ids = [...list.querySelectorAll(':scope > .drag-row:not(.collapsing)')].map(r => r.dataset.row);
     ids.splice(to, 0, ids.splice(from, 1)[0]);
     reorderExercises(k, list.dataset.list, ids);
     save(); render();
@@ -1194,7 +1238,7 @@ function logBodyHTML(m) {
   const vid = ytId(ex.video);
   // Finish (this page's workout): on its last exercise, or once all its planned sets are done
   const lastOfWorkout = !m.day.items.some((it, j) => j > m.idx && it.w === m.g);
-  // (opened from History: no Finish, Add exercise or History here, since those lead to screens that belong to Today)
+  // (opened from History: no Finish or History here, since those lead to screens that belong to Today)
   const fromHist = state.views[state.tab] === 'dlog';
   const showFinish = !fromHist && (canFinish(k, m.g) || (k === todayKey() && !isFinished(k, m.g))) && (lastOfWorkout || setsLeft(k, m.g) === 0);
   const gname = gs.length > 1 && m.g !== OTHER ? ((gs.find(x => x.id === m.g) || {}).name || 'workout') : 'workout';
@@ -1207,8 +1251,9 @@ function logBodyHTML(m) {
       ${prevK ? `<span class="lb-sets${land(0)}">${numText(setsCompact(prevSets), 'heavy')}</span>` : '<span class="lb-sets none">No earlier sessions</span>'}</span>
       ${fromHist ? '' : `<span class="lb-more">History <span class="chev">${ICON_CHEV}</span></span>`}
     </${fromHist ? 'div' : 'button'}>
-    ${ex.note ? `<button class="note-row" id="noteBtn" aria-label="Note: ${esc(ex.note)}. Tap to edit">${ICON_NOTE}<span class="note-t">${esc(ex.note)}</span></button>`
-      : `<button class="note-add" id="noteBtn">${ICON_NOTE}Add a note</button>`}
+    ${ex.note ? `<button class="note-row" id="noteBtn" aria-label="Note: ${esc(ex.note)}. Tap to edit">${ICON_NOTE}<span class="note-t">${esc(ex.note)}</span></button>` : ''}
+    <div class="log-acts">${ex.note ? '' : `<button class="note-add" id="noteBtn">${ICON_NOTE}Add a note</button>`}
+      <button class="note-add" id="swapBtn" aria-label="Swap ${esc(ex.name)} for another exercise" ${m.today.length ? 'disabled' : ''}>${ICON_SWAP}Swap</button></div>
     ${ex.instructions || vid ? `<details class="instr"><summary>Instructions</summary>
       ${ex.instructions ? `<div class="instr-text">${esc(ex.instructions)}</div>` : ''}
       ${vid ? `<a href="https://www.youtube.com/watch?v=${vid}" target="_blank" rel="noopener">Watch video on YouTube ↗</a>` : ''}
@@ -1224,7 +1269,7 @@ function logBodyHTML(m) {
       <button id="plus" aria-label="Add a set">+</button>
     </div>
     ${showFinish ? `<button class="primary go-finish finish-btn" id="finishHere">${svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18, 2.6)}&nbsp;Finish ${esc(gname)}</button>` : ''}
-    ${isLast && !fromHist ? `<button class="btn-tinted" id="addMore" ${showFinish ? '' : 'style="margin-top:22px"'}>${ICON_PLUS} Add exercise</button>` : ''}`;
+    ${isLast ? `<button class="btn-tinted" id="addMore" ${showFinish ? '' : 'style="margin-top:22px"'}>${ICON_PLUS} Add exercise</button>` : ''}`;
 }
 
 // Page dots: one per exercise. Tap one to jump there.
@@ -1317,14 +1362,15 @@ function renderLog() {
 
   const changed = () => { save(); state.pending = null; render(); };
   if ($('finishHere')) $('finishHere').onclick = () => openFinish(k, m.g);
-  if ($('addMore')) $('addMore').onclick = () => go('picker', { pickerQuery: '', pickerMode: 'exercises', anim: 'up' });
-  if (state.views[state.tab] === 'log') $('history').onclick = () => go('history', { stat: 'e1rm', histBack: 'log' });
+  if ($('addMore')) $('addMore').onclick = () => { haptic(); openSheet({ type: 'addEx', k, g: m.g, q: '' }); };   // it goes in this page's workout
+  $('swapBtn').onclick = () => { haptic(); openSheet({ type: 'addEx', k, g: m.g, swapping: ex.id, q: '' }); };
+  if (state.views[state.tab] === 'log') $('history').onclick = () => go('history', { histBack: 'log' });
   $('noteBtn').onclick = () => openSheet({ type: 'note', exId: ex.id });
   $('plus').onclick = () => { haptic(); item.sets = n + 1; state.newRow = n; changed(); };   // the new row grows in
   $('minus').onclick = () => {
     if (!(n > 0 && !bySlot[n - 1])) return;
     haptic();
-    collapseOut(app.querySelector(`#pager .setrow[data-i="${n - 1}"]`), () => { item.sets = n - 1; delete drafts[n - 1]; changed(); });   // the last row folds away first
+    collapseOut(app.querySelector(`#pager .setrow[data-i="${n - 1}"]`), () => { item.sets = n - 1; delete drafts[n - 1]; save(); });   // the last row folds away first
   };
 
   app.querySelectorAll('#pager .setrow').forEach(row => {
@@ -1343,7 +1389,8 @@ function renderLog() {
       if (done) inp.addEventListener('change', () => {
         const w = parseW(wIn.value), r = parseR(rIn.value);
         if (isNaN(w) || isNaN(r)) { render(); return; }
-        done.weight = fromU(w); done.reps = r; save();
+        const now = setsOf(ex.id, k).find(s => s.id === done.id);   // (sync may have replaced it since this was drawn)
+        if (now) { now.weight = fromU(w); now.reps = r; save(); }
       });
     });
     row.querySelector('.check').onclick = () => {
@@ -1431,6 +1478,10 @@ function padOpen(exId, i, field) {
 function padClose() {
   if (!np) return;
   padCommit();
+  padHide();
+}
+// Away without saving what's in the field
+function padHide() {
   np = null;
   document.body.classList.remove('np-open');
   const el = $('numpad'); if (el) { el.classList.remove('on'); el.classList.add('off'); }
@@ -1586,22 +1637,33 @@ const ICON_UP = svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 16, 2.6);
 const ICON_FLAME =svg('<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.6-8.3.4 1.6 1.3 2.7 2.4 3.3.2-2.7 1.4-5.2 3.4-6.8-.3 2.8.8 4.6 2.2 6.4 1 1.3 1.4 2.6 1.4 4.3 0 4.4-2.6 7.3-6.5 7.3z" fill="currentColor" stroke="none"/>', 10, 0);
 
 /* ================= Rows leaving =================
-   A removed row folds shut (height, fade, a slight shrink) before the screen is redrawn without it, instead of vanishing. */
-let collapsing = false;
-function collapseOut(el, done) {
-  if (collapsing) return;
-  if (!el || reduceMotion()) return done();
-  collapsing = true;
+   What was removed changes in the data right away (`change`); its row folds shut (height, fade, a slight shrink) before the screen
+   is redrawn without it, instead of vanishing. Several can fold at once (quick deletes in a row): one redraw when the last is done. */
+let collapsing = 0;
+function collapseOut(el, change) {
+  if (el && el.classList.contains('collapsing')) return;   // tapped again while it's going
+  change();
+  if (!el || reduceMotion()) return render();
+  collapsing++;
   el.style.height = el.offsetHeight + 'px'; el.style.overflow = 'hidden';
   void el.offsetHeight;
   el.classList.add('collapsing'); el.style.height = '0px';
-  setTimeout(() => { collapsing = false; done(); }, 300);
+  setTimeout(() => { if (--collapsing) return; if (dragLive) bgRender(); else render(); }, 300);
+}
+// A delete that takes logged sets along asks once more, on the button itself; after 3 seconds it's a trash can again (β)
+let armT = 0;
+function arm(key, redraw = render) {
+  haptic('warn');
+  state.pending = key;
+  clearTimeout(armT);
+  armT = setTimeout(() => { if (state.pending === key) { state.pending = null; bgRender(); } }, 3000);
+  redraw();
 }
 
 /* ================= Toast ================= */
 function toast(html) {
   let t = $('toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'glass'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'glass'; t.setAttribute('role', 'status'); t.onclick = () => t.classList.remove('show'); document.body.appendChild(t); }
   t.innerHTML = html;
   void t.offsetWidth;
   t.classList.add('show');
@@ -1707,7 +1769,7 @@ function renderSummary() {
   $('back').onclick = () => go('day');
   $('sumDone').onclick = () => go('day');
   // An exercise opens its History on top (β); closing it comes back here
-  app.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { haptic('select'); go('history', { logExId: b.dataset.sx, stat: 'e1rm', histBack: 'summary' }); });
+  app.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { haptic('select'); go('history', { logExId: b.dataset.sx, histBack: 'summary' }); });
 }
 
 /* ================= Finger-following swipe ================= */
@@ -2036,49 +2098,83 @@ function sheetDuration(el) {
 }
 
 /* ================= TODAY: add exercise / workout ================= */
+/* The exercises to pick from: Browse / New, yours, then matches from the database. Used by Today's Add page and by the sheet over
+   the exercise screen (add to its workout, or swap). o: { q, k, g, swapping, pick(exId), browse(), create(name) } */
+function drawExPick(box, o) {
+  const name = o.q.trim(), term = name.toLowerCase();
+  const have = dayOf(o.k).items.filter(i => i.w === o.g).map(i => i.exId);   // (in that workout; in another one doesn't count)
+  const mine = data.exercises.filter(e => e.name.toLowerCase().includes(term)).sort(byName);
+  const fromLib = term ? libAll().filter(x => normName(x.name).includes(normName(term)) && !mineFor(x)).slice(0, 5) : [];
+  box.innerHTML = `<div class="group"><button class="cell action" data-browse="1">${plusLead}Browse exercise database</button><button class="cell action" data-new="1">${plusLead}New exercise${name ? ` “${esc(name)}”` : ''}</button></div>
+    ${mine.length ? `<div class="group">${mine.map(e => have.includes(e.id)
+      ? `<button class="cell" disabled><span class="main">${esc(e.name)}</span><span class="detail">${e.id === o.swapping ? 'Current' : o.swapping ? 'In workout' : 'Added'}</span></button>`
+      : cell({ attrs: `data-id="${esc(e.id)}"`, main: esc(e.name), chev: false })).join('')}</div>` : ''}
+    ${fromLib.length ? `<div class="section">From the database</div><div class="group">${fromLib.map(x => libRowHTML(x, 'day', o.k, o.g)).join('')}</div>` : ''}`;
+  box.querySelectorAll('[data-id]').forEach(b => b.onclick = () => o.pick(b.dataset.id));
+  wireLibRows(box, () => drawExPick(box, o), o.pick);
+  box.querySelector('[data-browse]').onclick = o.browse;
+  box.querySelector('[data-new]').onclick = () => o.create(name);
+}
 function renderPicker() {
-  const mode = state.pickerMode;
+  const mode = state.pickerMode, k = state.selected;
   app.innerHTML = `
-    <header class="nav">${backBtn(fmtShort(state.selected))}</header>
-    <div class="eyebrow">${fmtLong(state.selected)}</div>
-    <div class="large-title">Add to workout</div>
+    <header class="nav">${backBtn(fmtShort(k))}</header>
+    <div class="eyebrow">${fmtLong(k)}</div>
+    <div class="large-title">Add</div>
     <div class="seg"><button data-m="workouts" class="${mode === 'workouts' ? 'on' : ''}">Workouts</button><button data-m="exercises" class="${mode === 'exercises' ? 'on' : ''}">Exercises</button></div>
-    ${mode === 'exercises' ? searchHTML('q', 'Search exercises') : ''}
+    ${mode === 'exercises' || data.workouts.length ? searchHTML('q', mode === 'exercises' ? 'Search exercises' : 'Search workouts') : ''}
     <div id="results"></div>`;
   $('back').onclick = () => go('day');
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (state.pickerMode !== b.dataset.m) state.soft = true; state.pickerMode = b.dataset.m; render(); });
-  const results = $('results');
-  const inDay = dayOf(state.selected).items.filter(i => i.w === OTHER).map(i => i.exId);   // added on their own (a workout's don't count)
-  const onDay = dayOf(state.selected).workouts.map(w => w.id);
-
-  if (mode === 'workouts') {
-    const list = data.workouts.slice().sort(byName);
-    results.innerHTML = `<div class="group">${list.length
+  const results = $('results'), q = $('q');
+  const drawWorkouts = () => {
+    const term = state.pickerQuery.trim(), onDay = dayOf(k).workouts.map(w => w.id);
+    const list = data.workouts.filter(w => w.name.toLowerCase().includes(term.toLowerCase())).sort(byName);
+    // (its exercises under the name, on one line)
+    const sub = w => esc(w.items.map(i => (exById(i.exId) || {}).name).filter(Boolean).join(', '));
+    results.innerHTML = `<div class="group wo-pick">${list.length
       ? list.map(w => onDay.includes(w.id)
-        ? `<button class="cell" disabled><span class="main"><div>${esc(w.name)}</div><div class="sub">${plural(w.items.length, 'exercise')} · ${plural(w.items.reduce((a, i) => a + i.sets, 0), 'set')}</div></span><span class="detail" style="color:var(--tint)" aria-label="On this day">${ICON_CHECK}</span></button>`
-        : cell({ attrs: `data-w="${w.id}"`, main: esc(w.name), sub: `${plural(w.items.length, 'exercise')} · ${plural(w.items.reduce((a, i) => a + i.sets, 0), 'set')}`, chev: false })).join('')
-      : '<div class="empty">No workouts yet. Make one in the Workouts tab.</div>'}</div>`;
+        ? `<button class="cell" disabled><span class="main"><div>${esc(w.name)}</div><div class="sub">${sub(w)}</div></span><span class="detail" style="color:var(--tint)" aria-label="On this day">${ICON_CHECK}</span></button>`
+        : cell({ attrs: `data-w="${esc(w.id)}"`, main: esc(w.name), sub: sub(w), chev: false })).join('')
+      : `<div class="empty">${data.workouts.length ? `No workouts match “${esc(term)}”.` : 'No workouts yet. Make one in the Workouts tab.'}</div>`}</div>`;
     results.querySelectorAll('[data-w]').forEach(b => b.onclick = () => addWorkoutToDay(b.dataset.w));
-    return;
-  }
-  const q = $('q');
-  q.value = state.pickerQuery;
-  const draw = () => {
-    state.pickerQuery = q.value;
-    const term = q.value.trim().toLowerCase();
-    const matches = data.exercises.filter(e => e.name.toLowerCase().includes(term)).sort(byName);
-    const fromLib = term ? libAll().filter(x => normName(x.name).includes(normName(term)) && !mineFor(x)).slice(0, 5) : [];
-    results.innerHTML = `<div class="group"><button class="cell action" data-browse="1">${plusLead}Browse exercise database</button><button class="cell action" data-new="1">${plusLead}New exercise${q.value.trim() ? ` “${esc(q.value.trim())}”` : ''}</button></div>
-      ${matches.length ? `<div class="group">${matches.map(e => inDay.includes(e.id)
-        ? `<button class="cell" disabled><span class="main">${esc(e.name)}</span><span class="detail">Added</span></button>`
-        : cell({ attrs: `data-id="${e.id}"`, main: esc(e.name), chev: false })).join('')}</div>` : ''}
-      ${fromLib.length ? `<div class="section">From the database</div><div class="group">${fromLib.map(x => libRowHTML(x, 'day')).join('')}</div>` : ''}`;
-    results.querySelectorAll('[data-id]').forEach(b => b.onclick = () => addExerciseToDay(b.dataset.id));
-    wireLibRows(results, 'day', draw);
-    results.querySelector('[data-browse]').onclick = () => go('lib', { libBack: 'picker', libEdit: false, libFilter: { q: q.value.trim() } });
-    results.querySelector('[data-new]').onclick = () => openSheet({ type: 'exForm', exId: null, name: q.value.trim(), onSave: id => addExerciseToDay(id) });
   };
-  q.oninput = draw;
+  const draw = () => {
+    if (mode === 'workouts') return drawWorkouts();
+    drawExPick(results, { q: state.pickerQuery, k, g: OTHER, pick: addExerciseToDay,
+      browse: () => go('lib', { libBack: 'picker', libEdit: false, libFilter: { q: state.pickerQuery.trim() } }),
+      create: name => openSheet({ type: 'exForm', exId: null, name, onSave: addExerciseToDay }) });
+  };
+  if (q) { q.value = state.pickerQuery; q.oninput = () => { state.pickerQuery = q.value; draw(); }; }
+  draw();
+}
+/* Sheet over the exercise screen (β's AddSheet there): add an exercise to the page's workout, or swap the page's exercise for
+   another on this day. Browse shows the database in the same sheet. */
+function sheetAddEx(el) {
+  const s = state.sheet, { k, g, swapping } = s;
+  const pick = id => {
+    if (swapping) { if (!swapExercise(swapping, id, g, k)) return; } else addExercise(id, k, g);
+    save(); closeSheet();
+    const j = dayOf(k).items.findIndex(i => i.exId === id && i.w === g);
+    if (swapping) { state.logExId = id; state.logG = g; state.soft = '#pager > .slide-wrap'; render(); }   // in its place: it crossfades
+    else goPage(k, j < 0 ? logStart(id, k) : j, 'right');
+  };
+  const create = name => openSheet({ type: 'exForm', exId: null, name, onSave: pick, back: s });
+  const title = s.lib ? 'Exercise database' : swapping ? 'Swap exercise' : 'Add exercise';
+  el.innerHTML = sheetOpen(title, `${s.lib ? `<button class="circle glass" id="sBack" aria-label="Back">${ICON_BACK}</button>` : closeBtn('sCancel')}<b>${title}</b><span></span>`, `
+    ${searchHTML('sq', 'Search exercises')}
+    ${s.lib ? `<div class="group"><button class="cell action" id="libNew">${plusLead}Create your own exercise</button></div>` : ''}<div id="sres"></div>`);
+  el.querySelector('.sheet').classList.add('tall');   // the same height whatever the search finds
+  const q = $('sq'), box = $('sres');
+  const draw = () => {
+    if (s.lib) drawLibrary(box, s.q, { mode: 'day', k, g, redraw: draw, pick });
+    else drawExPick(box, { q: s.q, k, g, swapping, pick, create, browse: () => { s.lib = true; renderSheet(); } });
+  };
+  q.value = s.q;
+  q.oninput = () => { s.q = q.value; draw(); };
+  if ($('sBack')) $('sBack').onclick = () => { s.lib = false; renderSheet(); };
+  if ($('sCancel')) $('sCancel').onclick = () => closeSheet();
+  if ($('libNew')) $('libNew').onclick = () => create(s.q.trim());
   draw();
 }
 // Makes a day real (stored), with its exercises in groups. A planned day that hasn't been touched yet is filled in from the plan.
@@ -2195,7 +2291,7 @@ function progressHTML(exId) {
     ${stat.key === 'e1rm' && all.length ? '<div class="footnote">Best set of each session, estimated with the Wathan formula. Most accurate for sets of about 10 reps or fewer.</div>' : ''}`;
 }
 function wireProgress(exId) {
-  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { state.stat = b.dataset.s; render(); });
+  app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { state.stat = remember('tt.stat', b.dataset.s); render(); });
   app.querySelectorAll('[data-rng]').forEach(b => b.onclick = () => {
     if (b.classList.contains('on')) return;
     haptic('select');
@@ -2347,8 +2443,8 @@ function renderExerciseList() {
       return cell({ attrs: `data-id="${e.id}"`, main: esc(e.name), sub: dates.length ? `Last logged ${lastLogged(dates[dates.length - 1])}` : 'Never logged' });
     }).join('') : `<div class="empty">${data.exercises.length ? 'None of your exercises match.' : 'No exercises yet. Tap Add exercise to pick from the database.'}</div>`}</div>` : '')
       + (fromLib.length ? `<div class="section">From the database</div><div class="group">${fromLib.map(x => libRowHTML(x, 'list')).join('')}</div>` : '');
-    $('results').querySelectorAll('[data-id]').forEach(b => b.onclick = () => go('eDetail', { detailExId: b.dataset.id, stat: 'e1rm' }));
-    wireLibRows($('results'), 'list', draw);
+    $('results').querySelectorAll('[data-id]').forEach(b => b.onclick = () => go('eDetail', { detailExId: b.dataset.id }));
+    wireLibRows($('results'), draw);
   };
   q.oninput = draw;
   draw();
@@ -2563,9 +2659,13 @@ function sheetMove(el) {
   });
 }
 
-function renderPlanList() {
+// The active plan first, then by name
+function plansSorted() {
   const ap = activePlan();
-  const list = data.plans.slice().sort((a, b) => (ap && a.id === ap.planId ? -1 : ap && b.id === ap.planId ? 1 : a.name.localeCompare(b.name)));
+  return data.plans.slice().sort((a, b) => (ap && a.id === ap.planId ? -1 : ap && b.id === ap.planId ? 1 : byName(a, b)));
+}
+function renderPlanList() {
+  const ap = activePlan(), list = plansSorted();
   return `${list.length ? `<div class="group">${list.map(p => cell({ attrs: `data-plan="${p.id}"`, main: esc(p.name), sub: planSummary(p),
       detail: ap && ap.planId === p.id ? '<span class="pill-active">Active</span>' : '' })).join('')}</div>` : ''}
     <button class="btn-tinted" id="newP">${ICON_PLUS} Create a new plan</button>
@@ -2594,7 +2694,6 @@ function renderPlanView() {
         <span class="detail" style="color:${now ? 'var(--tint)' : 'var(--label2)'};font-weight:${now ? 600 : 400}">${now ? 'Up next' : w ? plural(w.items.length, 'exercise') : ''}</span></div>`;
     }).join('') || '<div class="empty">No days yet. Tap Edit to build the rotation.</div>'}</div>
     <div class="footnote">After the last day it starts again from day 1.${p.weeks ? ` Runs for ${plural(p.weeks, 'week')}.` : ' Runs until you end it.'}</div>
-    <div class="group" style="margin-top:14px"><button class="cell action" id="sendP" ${p.days.length ? '' : 'disabled'}>${ICON_GIFT}Send to a friend</button></div>
     ${isActive ? `
       <div class="section">Coming up</div>
       <div class="group">${coming.map(k => {
@@ -2605,7 +2704,8 @@ function renderPlanView() {
       }).join('')}</div>
       <div class="footnote">Missed a workout? It waits for you and the rest moves along. Can't make a day? Open it in Today and tap Move on the workout: only that workout moves, the rest of the plan stays where it is.</div>
       <div class="group" style="margin-top:24px"><button class="cell destructive" id="endP">End plan</button></div>`
-    : `<button class="primary" id="startP" ${p.days.length ? '' : 'disabled'}>Start plan</button>`}`;
+    : `<button class="primary" id="startP" ${p.days.length ? '' : 'disabled'}>Start plan</button>`}
+    <div class="group" style="margin-top:24px"><button class="cell action" id="sendP" ${p.days.length ? '' : 'disabled'}>${ICON_GIFT}Send to a friend</button></div>`;
   $('back').onclick = () => go('wList');
   $('editP').onclick = () => go('pEdit', { pdraft: { id: p.id, name: p.name, weeks: p.weeks, days: p.days.map(d => ({ ...d })) } });
   if ($('startP')) $('startP').onclick = () => openSheet({ type: 'planStart', planId: p.id });
@@ -2618,6 +2718,12 @@ function renderPlanView() {
   } });
 }
 
+// Says why a form can't be saved, under the field it's about
+function formError(id, text, field) {
+  haptic('error');
+  const e = $(id); e.textContent = text;
+  if (field) field.focus(); else e.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+}
 function renderPlanEdit() {
   const dr = state.pdraft;
   if (!dr) return go('wList');
@@ -2632,6 +2738,7 @@ function renderPlanEdit() {
   app.innerHTML = `
     <header class="nav">${closeBtn('cancel')}<span class="spacer"></span><b class="title">${dr.id ? 'Edit Plan' : 'New Plan'}</b><span class="spacer"></span>${okBtn('saveP')}</header>
     <div class="group" style="margin-top:8px"><input class="field-input" id="pName" placeholder="Plan name, e.g. Push pull legs" autocomplete="off" style="font-size:20px;font-weight:600"></div>
+    <div class="err" id="pErr"></div>
     <div class="section">Rotation</div>
     <div class="group"><div id="dayRows">${rows}</div>
       <div class="cell-wrap"><button class="cell action" id="addDay">${plusLead}Add workout day</button></div>
@@ -2640,26 +2747,26 @@ function renderPlanEdit() {
     <div class="section">Length</div>
     <div class="group"><div class="set-row"><span class="lbl">Run for</span>
       <div class="mini-stepper"><button id="wkMinus" aria-label="Shorter">−</button><span style="min-width:84px">${dr.weeks ? plural(dr.weeks, 'week') : 'Ongoing'}</span><button id="wkPlus" aria-label="Longer">+</button></div></div></div>
-    <div class="err" id="pErr"></div>
     ${dr.id ? `<div class="group" style="margin-top:28px"><button class="cell destructive" id="delP">Delete Plan</button></div>` : ''}`;
   const name = $('pName');
   name.value = dr.name;
-  name.oninput = () => { dr.name = name.value; };
+  name.oninput = () => { dr.name = name.value; $('pErr').textContent = ''; };
   const back = () => go(dr.id ? 'pView' : 'wList', { pdraft: null });
   $('cancel').onclick = back;
   $('addDay').onclick = () => openSheet({ type: 'planDay', index: dr.days.length, isNew: true });
   $('addRest').onclick = () => { dr.days.push({ workoutId: null }); render(); };
   app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => openSheet({ type: 'planDay', index: Number(b.dataset.day) }));
-  app.querySelectorAll('[data-rmday]').forEach(b => b.onclick = () => { haptic('impact'); collapseOut(b.closest('.cell-wrap'), () => { dr.days.splice(Number(b.dataset.rmday), 1); render(); }); });
+  app.querySelectorAll('[data-rmday]').forEach(b => { const day = dr.days[Number(b.dataset.rmday)]; b.onclick = () => { haptic('impact'); collapseOut(b.closest('.cell-wrap'), () => { dr.days = dr.days.filter(d => d !== day); }); }; });
   makeSortable($('dayRows'), (from, to) => { dr.days.splice(to, 0, dr.days.splice(from, 1)[0]); render(); });
   $('wkMinus').onclick = () => { haptic(); dr.weeks = Math.max(0, (dr.weeks || 0) - 1); render(); };
   $('wkPlus').onclick = () => { haptic(); dr.weeks = Math.min(52, (dr.weeks || 0) + 1); render(); };
   $('saveP').onclick = () => {
     const nm = dr.name.trim();
-    if (!nm) { $('pErr').textContent = 'Give the plan a name.'; name.focus(); return; }
-    if (!dr.days.some(d => woById(d.workoutId))) { $('pErr').textContent = 'Add at least one workout day.'; return; }
-    let id = dr.id;
-    if (id) Object.assign(planById(id), { name: nm, weeks: dr.weeks, days: dr.days });
+    if (!nm) return formError('pErr', 'Give the plan a name.', name);
+    if (!dr.days.some(d => woById(d.workoutId))) return formError('pErr', 'Add at least one workout day.');
+    const old = dr.id && planById(dr.id);   // (gone if another device deleted it meanwhile: then it's made again)
+    let id = old && dr.id;
+    if (old) Object.assign(old, { name: nm, weeks: dr.weeks, days: dr.days });
     else { id = uid(); data.plans.push({ id, name: nm, weeks: dr.weeks, days: dr.days }); }
     save(); go('pView', { pdraft: null, planId: id });
   };
@@ -2718,14 +2825,14 @@ function sheetPlanStart(el) {
 /* ================= WORKOUTS tab ================= */
 function renderWorkoutList() {
   const list = data.workouts.slice().sort(byName);
-  const seg = state.wSeg || 'plans';
+  const seg = state.wSeg;
   const head = `
     <header class="nav"></header>
     <div class="large-title">Workouts</div>
     <div class="seg"><button data-wseg="plans" class="${seg === 'plans' ? 'on' : ''}">Plans</button><button data-wseg="workouts" class="${seg === 'workouts' ? 'on' : ''}">Workouts</button></div>`;
   if (seg === 'plans') {
     app.innerHTML = head + renderPlanList();
-    app.querySelectorAll('[data-wseg]').forEach(b => b.onclick = () => { if (state.wSeg !== b.dataset.wseg) state.soft = true; state.wSeg = b.dataset.wseg; render(); });
+    app.querySelectorAll('[data-wseg]').forEach(b => b.onclick = () => { if (state.wSeg !== b.dataset.wseg) state.soft = true; state.wSeg = remember('tt.wSeg', b.dataset.wseg); render(); });
     $('newP').onclick = () => go('pEdit', { pdraft: { id: null, name: '', weeks: 8, days: [] } });
     app.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => go('pView', { planId: b.dataset.plan }));
     return;
@@ -2736,7 +2843,7 @@ function renderWorkoutList() {
     <button class="btn-tinted" id="newW">${ICON_PLUS} Create a new workout</button>`;
   const create = () => go('wEdit', { draft: { id: null, name: '', items: [] } });
   $('newW').onclick = create;
-  app.querySelectorAll('[data-wseg]').forEach(b => b.onclick = () => { if ((state.wSeg || 'plans') !== b.dataset.wseg) state.soft = true; state.wSeg = b.dataset.wseg; render(); });
+  app.querySelectorAll('[data-wseg]').forEach(b => b.onclick = () => { if (state.wSeg !== b.dataset.wseg) state.soft = true; state.wSeg = remember('tt.wSeg', b.dataset.wseg); render(); });
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
     const w = woById(b.dataset.id);
     go('wEdit', { draft: { id: w.id, name: w.name, items: w.items.map(i => ({ ...i })) } });
@@ -2758,24 +2865,25 @@ function renderWorkoutEdit() {
   app.innerHTML = `
     <header class="nav">${closeBtn('cancel')}<span class="spacer"></span><b class="title">${dr.id ? 'Edit Workout' : 'New Workout'}</b><span class="spacer"></span>${okBtn('saveW')}</header>
     <div class="group" style="margin-top:8px"><input class="field-input" id="wName" placeholder="Workout name, e.g. Push day" autocomplete="off" style="font-size:20px;font-weight:600"></div>
+    <div class="err" id="wErr"></div>
     <div class="section">Exercises</div>
     <div class="group"><div id="wList">${rows}</div><div class="cell-wrap"><button class="cell action" id="addToW">${plusLead}Add exercise</button></div></div>
-    <div class="err" id="wErr"></div>
-    ${dr.id ? `<div class="group" style="margin-top:28px"><button class="cell action" id="sendW" ${dr.items.length ? '' : 'disabled'}>${ICON_GIFT}Send to a friend</button></div>
-      <div class="group" style="margin-top:14px"><button class="cell destructive" id="delW">Delete Workout</button></div>` : ''}`;
+    ${dr.items.length ? `<div class="group" style="margin-top:28px"><button class="cell action" id="sendW">${ICON_GIFT}Send to a friend</button></div>` : ''}
+    ${dr.id ? `<div class="group" style="margin-top:14px"><button class="cell destructive" id="delW">Delete Workout</button></div>` : ''}`;
   const name = $('wName');
   name.value = dr.name;
-  name.oninput = () => { dr.name = name.value; };
+  name.oninput = () => { dr.name = name.value; $('wErr').textContent = ''; };
   $('cancel').onclick = () => go('wList', { draft: null });
   $('addToW').onclick = () => openSheet({ type: 'addToWorkout', step: 'pick', q: '' });
   if ($('sendW')) $('sendW').onclick = () => openSheet({ type: 'sendTo', kind: 'workout', id: dr.id, draft: { name: dr.name.trim() || 'Workout', items: dr.items.map(i => ({ ...i })) } });
   app.querySelectorAll('[data-sets]').forEach(b => b.onclick = () => openSheet({ type: 'setCount', index: Number(b.dataset.sets) }));
-  app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { haptic('impact'); collapseOut(b.closest('.cell-wrap'), () => { dr.items.splice(Number(b.dataset.rm), 1); render(); }); });
+  app.querySelectorAll('[data-rm]').forEach(b => { const it = dr.items[Number(b.dataset.rm)]; b.onclick = () => { haptic('impact'); collapseOut(b.closest('.cell-wrap'), () => { dr.items = dr.items.filter(i => i !== it); }); }; });
   makeSortable($('wList'), (from, to) => { dr.items.splice(to, 0, dr.items.splice(from, 1)[0]); render(); });
   $('saveW').onclick = () => {
     const nm = dr.name.trim();
-    if (!nm) { $('wErr').textContent = 'Give the workout a name.'; name.focus(); return; }
-    if (dr.id) Object.assign(woById(dr.id), { name: nm, items: dr.items });
+    if (!nm) return formError('wErr', 'Give the workout a name.', name);
+    const old = dr.id && woById(dr.id);   // (gone if another device deleted it meanwhile: then it's made again)
+    if (old) Object.assign(old, { name: nm, items: dr.items });
     else data.workouts.push({ id: uid(), name: nm, items: dr.items });
     save(); go('wList', { draft: null });
   };
@@ -2818,8 +2926,9 @@ const COLS = {
 const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const syncKey = uid => 'tt.sync.' + uid;
 const loadSync = uid => { try { return JSON.parse(localStorage.getItem(syncKey(uid))) || null; } catch (e) { return null; } };
-// What was last synced is written a moment later (it's large and changes in bursts); always before the app is put away
-const saveSyncNow = () => { clearTimeout(saveSyncNow.t); saveSyncNow.t = null; try { if (cloud.user && cloud.sync) localStorage.setItem(syncKey(cloud.user.uid), JSON.stringify(cloud.sync)); } catch (e) {} };
+// What was last synced is written a moment later (it's large and changes in bursts); always before the app is put away.
+// Not when the data itself couldn't be saved: after a reload, what's missing here would look deleted.
+const saveSyncNow = () => { clearTimeout(saveSyncNow.t); saveSyncNow.t = null; try { if (cloud.user && cloud.sync && !saveError) localStorage.setItem(syncKey(cloud.user.uid), JSON.stringify(cloud.sync)); } catch (e) {} };
 const saveSync = () => { if (!saveSyncNow.t) saveSyncNow.t = setTimeout(saveSyncNow, 1500); };
 // A set only ever changes its weight, reps or slot, so its hash is remembered until one of those changes
 const recHashes = new WeakMap();
@@ -2851,74 +2960,105 @@ async function initCloud() {
       stopListening();
       stopFriends();
       stopLibrary();
-      cloud.user = user;
+      syncGen++;
+      cloud.user = user; cloud.sync = null;
       if (user) startSync(); else setCloudStatus('off');
-      if (!state.sheet || state.sheet.type !== 'signin') bgRender();
+      bgRender();
     });
     cloud.ready = true;
   } catch (e) {
     cloud.ready = false;
     setCloudStatus('error', 'could not load sign-in (are you offline?)');
   }
-  window.addEventListener('online', () => { if (cloud.user) pushChanges(); });
+  window.addEventListener('online', resumeSync);
 }
 
 // The data on this device belongs to one account. If a different account signs in here,
 // put the previous person's data aside (kept on this device) instead of uploading it to the new account.
+// Returns whether the data here already belonged to this account and is all there: only then does what was last synced with
+// it still describe this device (β's claimLocalData).
 function claimLocalData(uid) {
   let owner = null;
   try { owner = localStorage.getItem('tt.owner'); } catch (e) {}
-  if (owner && owner !== uid) {
-    try {
-      localStorage.setItem('tt.v1.' + owner, JSON.stringify(data));
-      const mine = JSON.parse(localStorage.getItem('tt.v1.' + uid) || 'null');
-      data = migrate(mine || { exercises: [], days: {}, sets: [], workouts: [], settings: data.settings });
-      state.drafts = {};
-    } catch (e) {}
+  if (owner === uid) return loadedWhole;
+  if (owner) {
+    try { localStorage.setItem('tt.v1.' + owner, JSON.stringify(data)); } catch (e) {}
+    let mine = null;
+    try { mine = JSON.parse(localStorage.getItem('tt.v1.' + uid)); } catch (e) {}
+    padClose(); stopRest(); pausedAt = {}; savePaused();
+    state.drafts = {}; state.keptVideos = {}; state.selected = todayKey(); state.weekStart = startOfWeek(new Date());
+    data = migrate(mine && mine.exercises && mine.sets ? mine : { exercises: [], days: {}, sets: [], workouts: [], settings: prefsOnly() });
+    saveLocal();
+    applyTheme();
   }
   try { localStorage.setItem('tt.owner', uid); } catch (e) {}
+  return false;
 }
+// The settings that belong to the phone rather than to a person (an empty start keeps them)
+const prefsOnly = () => { const { units, theme, weekStart, defaultSets, accent } = data.settings; return { units, theme, weekStart, defaultSets, ...(accent ? { accent } : {}) }; };
 
+let syncGen = 0;   // moves on at every sign-in/out and restart, so late answers are ignored
 async function startSync() {
-  const fb = cloud.fb, uid = cloud.user.uid;
-  claimLocalData(uid);
+  const fb = cloud.fb, uid = cloud.user.uid, gen = ++syncGen;
+  stopListening();
+  // What was last synced only describes this device's data if it already belonged to this account. Otherwise (another account
+  // was here in between, or the local copy was lost) start over with a full merge: using the old record would make everything
+  // missing here look deleted, and wipe it from the account.
+  const same = claimLocalData(uid);
   if (!data.settings.name && cloud.user.displayName) { data.settings.name = cloud.user.displayName; save(); }
-  cloud.sync = loadSync(uid);
+  cloud.sync = same ? loadSync(uid) : null;
   setCloudStatus('connecting');
   try {
     if (!cloud.sync) {
-      // First time this device signs in to this account: download everything once and merge it in
-      cloud.sync = { since: 0, maps: {} };
+      // First time this device signs in to this account: download everything once and merge it in. Nothing is sent, and what
+      // was synced isn't remembered, until all of it is here (half of it would overwrite the account's own copy).
+      const st = { since: 0, maps: {} };
       for (const col of Object.keys(COLS)) {
-        cloud.sync.maps[col] = {};
+        st.maps[col] = {};
         const snap = await fb.getDocs(fb.collection(cloud.db, 'users', uid, col));
-        const local = COLS[col].get();
+        if (gen !== syncGen) return;
+        // An empty answer from the empty offline copy would look like an empty account
+        if (snap.metadata && snap.metadata.fromCache) throw Object.assign(new Error('unavailable'), { code: 'unavailable' });
+        const local = COLS[col].get(), units = data.settings.units;
         snap.forEach(d => {
           const v = d.data();
-          cloud.sync.since = Math.max(cloud.sync.since, v.u || 0);
+          st.since = Math.max(st.since, v.u || 0);
           if (v.deleted) { delete local[d.id]; return; }
           const rec = stripRec(v);
           local[d.id] = rec;                                   // the account's copy wins on a clash
-          cloud.sync.maps[col][d.id] = hash(JSON.stringify(rec));
+          st.maps[col][d.id] = hash(JSON.stringify(rec));
         });
         COLS[col].set(local);
+        if (col === 'meta') metaChanged(units);
       }
-      saveSync();
+      cloud.sync = st;
+      loadedWhole = true;
       saveLocal();
-      if (!state.sheet) bgRender();
+      saveSync();
+      bgRender();
     }
     listen();
-    startFriends();
-    startLibrary();
+    if (!friends.unsub) startFriends();
+    if (!lib.unsub) startLibrary();
     await pushChanges();                                       // upload anything only this device has
   } catch (e) {
+    if (gen !== syncGen) return;
     setCloudStatus(navigator.onLine ? 'error' : 'offline', e.code || e.message);
+    if (!cloud.sync) retryPush();
   }
+}
+// Send what's waiting, or carry on with a first download that didn't get through
+function resumeSync() { if (cloud.user && !cloud.deleting) { if (cloud.sync) pushChanges(); else startSync(); } }
+// Settings arrived from the account: show them. Numbers typed but not ticked were in the old unit.
+function metaChanged(unitsBefore) {
+  if (data.settings.units !== unitsBefore) { padHide(); state.drafts = {}; }
+  state.weekStart = startOfWeek(addDays(state.weekStart, 3));   // (from the middle of the week shown, so it stays on that week)
+  applyTheme();
 }
 
 // Live updates from your other devices
 function listen() {
-  const fb = cloud.fb, uid = cloud.user.uid;
+  const fb = cloud.fb, uid = cloud.user.uid, gen = syncGen;
   // The query stays the same from one launch to the next (it moves on about once a month): Firestore can then answer it
   // from its last answer plus what changed, instead of reading every record kept on the phone to work it out again.
   // (Records it returns that haven't changed are skipped below, so starting a bit further back costs very little.)
@@ -2931,7 +3071,8 @@ function listen() {
     const q = fb.query(fb.collection(cloud.db, 'users', uid, col), fb.where('u', '>', since));
     cloud.unsubs.push(fb.onSnapshot(q, snap => {
       let changed = false;
-      const local = COLS[col].get();
+      if (gen !== syncGen || !cloud.sync) return;
+      const local = COLS[col].get(), units = data.settings.units;
       const map = cloud.sync.maps[col] = cloud.sync.maps[col] || {};
       snap.docChanges().forEach(ch => {
         if (ch.doc.metadata.hasPendingWrites || ch.type === 'removed') return; // our own write echoing back
@@ -2945,10 +3086,11 @@ function listen() {
       saveSync();
       if (changed) {
         COLS[col].set(local);
-        if (col === 'meta') applyTheme();
+        if (col === 'meta') metaChanged(units);
+        // The exercise you're resting from was taken off its day on another device
+        if (rest && !(data.days[rest.date] && data.days[rest.date].items.some(i => i.exId === rest.exId))) stopRest();
         saveLocal();
-        const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-        if (!typing && !state.sheet) bgRender();
+        bgRender();
       }
       if (!snap.metadata.fromCache && cloud.status !== 'syncing') setCloudStatus('synced');
     }, e => setCloudStatus('error', e.code || e.message)));
@@ -2976,7 +3118,7 @@ function syncOps(now) {
 function retryPush() {
   clearTimeout(cloud.retryT);
   cloud.retryWait = Math.min(300000, (cloud.retryWait || 7500) * 2);
-  cloud.retryT = setTimeout(() => { cloud.retryT = null; pushChanges(); }, cloud.retryWait);
+  cloud.retryT = setTimeout(() => { cloud.retryT = null; resumeSync(); }, cloud.retryWait);
 }
 async function pushChanges() {
   clearTimeout(cloud.timer); cloud.timer = null;
@@ -3086,7 +3228,7 @@ function sheetSignin(el) {
 }
 
 /* ================= SETTINGS tab ================= */
-const APP_VERSION = '0.37';
+const APP_VERSION = '0.38';
 function applyTheme() {
   document.documentElement.dataset.theme = data.settings.theme;
   const pink = data.settings.accent === 'pink';
@@ -3143,12 +3285,11 @@ function renderSettings() {
   const st = data.settings;
   const nSets = data.sets.length, nEx = data.exercises.length;
   const initial = (st.name.trim()[0] || '?').toUpperCase();
-  const pend = state.pending;
   app.innerHTML = `
     <header class="nav"></header>
     <div class="large-title">Settings</div>
     <div class="group">
-      <div class="profile"><div class="avatar">${esc(initial)}</div><input id="pName" placeholder="Your name" autocomplete="off" value="${esc(st.name)}" aria-label="Your name"></div>
+      <div class="profile"><div class="avatar">${esc(initial)}</div><input id="pName" placeholder="Your name" autocomplete="off" maxlength="40" value="${esc(st.name)}" aria-label="Your name"></div>
       ${cloud.user ? `
         <div class="set-row"><span class="main" style="min-width:0"><div class="lbl">Account</div><div class="sub" style="font-size:14px;color:var(--label2);overflow:hidden;text-overflow:ellipsis">${esc(cloud.user.email || cloud.user.displayName || 'Signed in')}</div></span>
           <span class="badge" id="syncStatus">${esc(cloudStatusText())}</span></div>
@@ -3169,7 +3310,6 @@ function renderSettings() {
     <div class="group">
       <button class="cell action" id="export">Export backup</button>
       <button class="cell action" id="import">Import backup</button>
-      ${pend && pend.startsWith('import') ? `<button class="cell destructive confirm" id="importOk">Replace everything with this backup?</button>` : ''}
     </div>
     <div class="group"><button class="cell destructive" id="erase">Erase all workout data</button></div>
     <div class="footnote">${cloud.user ? 'Your workouts are backed up to your account and synced between your devices.' : "You're not signed in, so your workouts are stored only on this device. Sign in above, or export a backup now and then."}</div>
@@ -3207,24 +3347,32 @@ function renderSettings() {
   $('delAcct') && ($('delAcct').onclick = () => openSheet({ type: 'deleteAccount' }));
   $('importFile').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
+    e.target.value = '';                                  // the same file can be picked again
+    const r = new FileReader(), bad = () => { haptic('error'); if ($('setErr')) $('setErr').textContent = "That file isn't a Training backup."; };
+    r.onerror = bad;
     r.onload = () => {
-      try {
-        const d = JSON.parse(r.result);
-        if (!d || !Array.isArray(d.exercises) || !Array.isArray(d.sets)) throw new Error('bad');
-        state.importData = d; state.pending = 'import'; haptic('warn'); render();
-      } catch (err) { $('setErr').textContent = "That file isn't a Training backup."; }
+      let d;
+      try { d = JSON.parse(r.result); if (!d || !Array.isArray(d.exercises) || !Array.isArray(d.sets)) throw 0; d = cleanBackup(d); } catch (err) { return bad(); }
+      if ($('setErr')) $('setErr').textContent = '';
+      confirmAction({ title: 'Replace everything with this backup?', action: 'Replace everything', onOk: () => replaceData(d),
+        message: `${plural(d.exercises.length, 'exercise')}, ${plural(d.sets.length, 'set')} and ${plural(d.workouts.length, 'workout')}.${cloud.user ? " This also replaces what's in your account." : ''}` });
     };
     r.readAsText(f);
   };
-  if ($('importOk')) $('importOk').onclick = () => {
-    data = migrate(cleanBackup(state.importData)); state.importData = null; state.drafts = {};
-    save(); applyTheme(); state.pending = null; render();
-  };
   $('erase').onclick = () => confirmAction({ title: `Erase ${plural(nSets, 'set')} and ${plural(nEx, 'exercise')}${cloud.user ? ' on all your devices' : ''}?`, message: "This can't be undone.", action: 'Erase all workout data', onOk: () => {
-    data = migrate({ exercises: [], days: {}, sets: [], workouts: [], settings: data.settings });
-    state.drafts = {}; save(); state.pending = null; render();
+    replaceData({ exercises: [], days: {}, sets: [], workouts: [], settings: data.settings });
   } });
+}
+// Everything here becomes something else (a backup, or nothing): what belonged to the old training goes too
+function replaceData(d) {
+  padHide();
+  data = migrate(d);
+  state.drafts = {}; state.keptVideos = {}; state.pending = null; state.collapsed.clear();
+  if (rest && !data.days[rest.date]) stopRest();
+  pausedAt = Object.fromEntries(Object.entries(pausedAt).filter(([key]) => { const i = key.indexOf('|'); return isRunning(key.slice(0, i), key.slice(i + 1)); })); savePaused();
+  state.weekStart = startOfWeek(parse(state.selected));
+  closeStaleSessions();
+  save(); applyTheme(); render();
 }
 
 /* ================= FRIENDS ================= */
@@ -3248,10 +3396,10 @@ function startFriends() {
   friends.error = '';
   ensureCode();
   friends.unsub = fb.onSnapshot(fb.query(fb.collection(cloud.db, 'links'), fb.where('members', 'array-contains', uid)), snap => {
-    friends.links = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    friends.links = snap.docs.map(d => cleanLink(d.id, d.data())).filter(Boolean);
     friends.links.forEach(l => { if (!l.names || l.names[uid] !== myName()) fb.updateDoc(fb.doc(cloud.db, 'links', l.id), { ['names.' + uid]: myName(), u: Date.now() }).catch(() => {}); });
     renderDock();
-    if (['friends', 'friend'].includes(state.views.friends) && state.tab === 'friends' && !state.sheet) bgRender();
+    if (['friends', 'friend'].includes(state.views.friends) && state.tab === 'friends') bgRender();
   }, e => { friends.error = isPerm(e) ? 'rules' : (e.code || e.message); if (state.tab === 'friends') bgRender(); });
   startGifts();
   if (state.inviteCode) openSheet({ type: 'addFriend', code: state.inviteCode, auto: true }), (state.inviteCode = null);
@@ -3377,7 +3525,7 @@ function renderFriends() {
   const avatar = n => `<span class="avatar sm">${esc(initialOf(n))}</span>`;
   const inbox = pendingGifts();
   app.innerHTML = head + meCell + `
-    ${inbox.length ? `<div class="section">Inbox</div><div class="group">${inbox.map(g => `<button class="cell" data-gift="${g.id}"><span class="inbox-ic">${ICON_GIFT}</span>
+    ${inbox.length ? `<div class="section">Inbox</div><div class="group">${inbox.map(g => `<button class="cell" data-gift="${esc(g.id)}"><span class="inbox-ic">${ICON_GIFT}</span>
       <span class="main"><div>${esc(g.name)}</div><div class="sub">From ${esc(g.fromName || 'a friend')} · ${giftSummary(g.kind, g.payload || {})}</div></span><span class="chev">${ICON_CHEV}</span></button>`).join('')}</div>` : ''}
     ${friends.gifts.error === 'rules' ? `<div class="err">Sending workouts and plans needs the new Firebase rules. Open Firestore → Rules, paste the rules from Claude and click Publish.</div>` : ''}
     <div class="group code-card">
@@ -3391,16 +3539,16 @@ function renderFriends() {
     ${friends.error ? `<div class="err">${esc(friends.error)}</div>` : ''}
     ${incoming.length ? `<div class="section">Requests</div><div class="group">${incoming.map(l => `
       <div class="set-row"><span class="main">${avatar(nameOf(l))}${esc(nameOf(l))}</span>
-        <span style="display:flex;gap:6px"><button class="capsule tint-fill" data-acc="${l.id}">Accept</button><button class="circle" data-dec="${l.id}" aria-label="Decline" style="width:36px;height:36px;color:var(--label2)">${ICON_X}</button></span></div>`).join('')}</div>` : ''}
+        <span style="display:flex;gap:6px"><button class="capsule tint-fill" data-acc="${esc(l.id)}">Accept</button><button class="circle" data-dec="${esc(l.id)}" aria-label="Decline" style="width:36px;height:36px;color:var(--label2)">${ICON_X}</button></span></div>`).join('')}</div>` : ''}
     <div class="section">Friends</div>
     ${accepted.length ? `<div class="group">${accepted.map(l => {
       const o = otherOf(l), theyShare = l.share && l.share[o], iShare = l.share && l.share[me];
-      return `<button class="cell" data-friend="${l.id}"><span class="avatar sm">${esc(initialOf(nameOf(l)))}</span><span class="main"><div>${esc(nameOf(l))}</div>
+      return `<button class="cell" data-friend="${esc(l.id)}"><span class="avatar sm">${esc(initialOf(nameOf(l)))}</span><span class="main"><div>${esc(nameOf(l))}</div>
         <div class="sub">${theyShare ? 'Shares their training' : 'Not sharing'}${iShare ? ' · you share yours' : ''}</div></span><span class="chev">${ICON_CHEV}</span></button>`;
     }).join('')}</div>` : `<div class="group"><div class="empty">No friends yet. Share your code, or tap + to add someone by their code.</div></div>`}
     ${outgoing.length ? `<div class="section">Sent</div><div class="group">${outgoing.map(l => `
       <div class="set-row"><span class="main">${avatar(nameOf(l))}${esc(nameOf(l))}</span>
-        <span style="display:flex;align-items:center;gap:8px"><span class="badge">Waiting</span><button class="circle" data-dec="${l.id}" aria-label="Cancel request" style="width:36px;height:36px;color:var(--label2)">${ICON_X}</button></span></div>`).join('')}</div>` : ''}`;
+        <span style="display:flex;align-items:center;gap:8px"><span class="badge">Waiting</span><button class="circle" data-dec="${esc(l.id)}" aria-label="Cancel request" style="width:36px;height:36px;color:var(--label2)">${ICON_X}</button></span></div>`).join('')}</div>` : ''}`;
 
   wireMe();
   $('addF').onclick = () => openSheet({ type: 'addFriend', code: '' });
@@ -3413,7 +3561,7 @@ function renderFriends() {
   app.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => openSheet({ type: 'acceptFriend', id: b.dataset.acc }));
   app.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => openSheet({ type: 'gift', id: b.dataset.gift }));
   app.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { const l = friends.links.find(x => x.id === b.dataset.dec); if (l) removeLink(l).catch(e => { friends.error = e.code || e.message; render(); }); });
-  app.querySelectorAll('[data-friend]').forEach(b => b.onclick = () => go('friend', { friendLink: b.dataset.friend, prof: b.dataset.friend }));
+  app.querySelectorAll('[data-friend]').forEach(b => b.onclick = () => go('friend', { friendLink: b.dataset.friend, prof: b.dataset.friend, friendErr: '' }));
 }
 
 function renderFriend() {
@@ -3442,15 +3590,15 @@ function renderFriend() {
   $('back').onclick = () => go('friends');
   $('shareSw').onchange = e => setShare(l, e.target.checked).catch(err => { friends.error = err.code || err.message; });
   $('unfriend').onclick = () => confirmAction({ title: `Remove ${name} as a friend?`, message: "You'll stop seeing each other's training. You can add each other again with your codes.", action: 'Remove friend', onOk: () => {
-    state.pending = null; removeLink(l).then(() => go('friends'));
+    state.pending = null; removeLink(l).catch(e => { friends.error = e.code || e.message; bgRender(); });   // (the page closes when the link goes: renderFriend)
   } });
-  if ($('fRefresh')) $('fRefresh').onclick = () => { delete friends.cache[o]; render(); };
+  if ($('fRefresh')) $('fRefresh').onclick = () => { delete friends.cache[o]; state.friendErr = ''; render(); };
   wireProfileBody();
   wireGiftHistory(l);
-  if (theyShare && !c && !state.friendLoading) {
-    state.friendLoading = true; state.friendErr = '';
+  if (theyShare && !c && !state.friendLoading && !state.friendErr) {   // (after an error only Refresh, or opening the page, tries again)
+    state.friendLoading = true;
     loadFriend(o).then(() => { state.friendLoading = false; if (state.views.friends === 'friend') bgRender(); })
-      .catch(e => { state.friendLoading = false; state.friendErr = isPerm(e) ? "Couldn't load — check that the new Firebase rules are published." : (e.code || e.message); if (state.views.friends === 'friend') render(); });
+      .catch(e => { state.friendLoading = false; state.friendErr = isPerm(e) ? "Couldn't load — check that the new Firebase rules are published." : (e.code || e.message); if (state.tab === 'friends' && state.views.friends === 'friend') bgRender(); });
   }
 }
 
@@ -3515,6 +3663,30 @@ function importPlan(pp, from) {
   return id;
 }
 
+/* What others wrote is cleaned as it arrives, like β's `Gift` and `FriendLink`: text cut to size, numbers and lists checked, so
+   nothing after this has to wonder what's in it. (importExercise still checks each exercise's own fields.) */
+function giftWorkout(w) {
+  w = w && typeof w === 'object' ? w : {};
+  return { name: str(w.name, GIFT_MAX.name) || 'Workout', items: (Array.isArray(w.items) ? w.items : []).slice(0, GIFT_MAX.items).filter(i => i && i.ex)
+    .map(i => { const x = typeof i.ex === 'object' ? i.ex : {}; return { ex: { ...x, name: str(x.name, GIFT_MAX.name) || 'Exercise', lib: str(x.lib, 80) }, sets: Math.max(1, Math.min(10, parseInt(i.sets, 10) || 3)) }; }) };
+}
+function cleanGift(id, d) {
+  const kind = d.kind === 'plan' ? 'plan' : 'workout', p = d.payload && typeof d.payload === 'object' ? d.payload : {};
+  let payload;
+  if (kind === 'plan') {
+    const workouts = (Array.isArray(p.workouts) ? p.workouts : []).slice(0, GIFT_MAX.days).map(giftWorkout);
+    payload = { name: str(p.name, GIFT_MAX.name) || 'Plan', weeks: Math.max(0, Math.min(52, parseInt(p.weeks, 10) || 0)), workouts,
+      days: (Array.isArray(p.days) ? p.days : []).slice(0, GIFT_MAX.days).map(x => ({ w: x && Object.hasOwn(workouts, x.w) ? Number(x.w) : -1 })) };
+  } else payload = giftWorkout(p);
+  return { id, from: cl.text(d.from, 128), to: cl.text(d.to, 128), fromName: str(d.fromName, 60), toName: str(d.toName, 60), kind,
+    name: str(d.name, GIFT_MAX.name) || (kind === 'plan' ? 'Plan' : 'Workout'), status: cl.oneOf(d.status, ['pending', 'added', 'declined'], 'pending'), u: cl.num(d.u, 0, 8.64e15), payload };
+}
+function cleanLink(id, d) {
+  if (!Array.isArray(d.members) || d.members.length !== 2) return null;
+  const map = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [k, f(v)]));
+  return { id, members: d.members.map(m => cl.text(m, 128)), from: cl.text(d.from, 128), status: d.status === 'accepted' ? 'accepted' : 'pending',
+    share: map(d.share, v => v === true), names: map(d.names, v => str(v, 60)), u: cl.num(d.u, 0, 8.64e15) };
+}
 // Live lists of what you've received and sent
 function startGifts() {
   const fb = cloud.fb, uid = cloud.user.uid;
@@ -3523,7 +3695,7 @@ function startGifts() {
   const col = fb.collection(cloud.db, 'gifts');
   friends.giftUnsubs = [
     fb.onSnapshot(fb.query(col, fb.where('to', '==', uid)), snap => {
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const list = snap.docs.map(d => cleanGift(d.id, d.data()));
       const g = friends.gifts;
       // Something new arrived while the app is open: say so
       if (g.seen) list.filter(x => x.status === 'pending' && !g.seen.has(x.id)).forEach(x =>
@@ -3533,7 +3705,7 @@ function startGifts() {
       giftsChanged();
     }, onErr),
     fb.onSnapshot(fb.query(col, fb.where('from', '==', uid)), snap => {
-      friends.gifts.out = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      friends.gifts.out = snap.docs.map(d => cleanGift(d.id, d.data()));
       giftsChanged();
     }, onErr),
   ];
@@ -3543,8 +3715,8 @@ const pendingGifts = () => (friends.gifts ? friends.gifts.in.filter(g => g.statu
 function giftsChanged() {
   renderDock();
   const v = state.views.friends;
-  if (state.tab === 'friends' && (v === 'friends' || v === 'friend') && !state.sheet) bgRender();
-  else if (state.sheet && state.sheet.type === 'gift') renderSheet();
+  if (state.sheet && state.sheet.type === 'gift') renderSheet();
+  if (state.tab === 'friends' && (v === 'friends' || v === 'friend')) bgRender();
 }
 
 // Send one item to one or more friends
@@ -3572,8 +3744,8 @@ function acceptGift(g) {
   closeSheet();
   // Open what was added in the Workouts tab
   state.tab = 'workouts';
-  if (target.view === 'pView') { state.views.workouts = 'wList'; state.wSeg = 'plans'; go('pView', { planId: target.planId }); }
-  else { state.views.workouts = 'wList'; state.wSeg = 'workouts'; render(); }
+  if (target.view === 'pView') { state.views.workouts = 'wList'; state.wSeg = remember('tt.wSeg', 'plans'); go('pView', { planId: target.planId }); }
+  else { state.views.workouts = 'wList'; state.wSeg = remember('tt.wSeg', 'workouts'); render(); }
   toast(`<span class="tic" style="background:var(--green-soft);color:var(--green)">${ICON_OK}</span><span>${esc(g.name)} added<small>${g.kind === 'plan' ? 'Start it whenever you like' : 'It\'s in your workouts'}</small></span>`);
 }
 function declineGift(g) {
@@ -3599,7 +3771,7 @@ function sheetSendTo(el) {
     ? `<div class="group hero" style="margin-top:0"><p>Sign in and add a friend to send them ${s.kind === 'plan' ? 'plans' : 'workouts'}.</p></div><button class="primary" id="sSignIn">Sign in</button>`
     : !accepted.length
       ? `<div class="group"><div class="empty">No friends yet. Add someone in the Friends tab first.</div></div>`
-      : `<div class="group">${accepted.map(l => { const on = s.picked.includes(l.id); return `<button class="cell pick-row ${on ? 'on' : ''}" data-pick="${l.id}">
+      : `<div class="group">${accepted.map(l => { const on = s.picked.includes(l.id); return `<button class="cell pick-row ${on ? 'on' : ''}" data-pick="${esc(l.id)}">
           <span class="avatar sm">${esc(initialOf(nameOf(l)))}</span><span class="main">${esc(nameOf(l))}</span>
           <span class="pick-dot" aria-hidden="true">${on ? ICON_CHECK : ''}</span></button>`; }).join('')}</div>
         <div class="footnote">They get their own copy${s.kind === 'plan' ? ', with its workouts and exercises' : ' with its exercises'}. Changes you make later won't affect it.</div>
@@ -3627,7 +3799,7 @@ function sheetSendPick(el) {
   const row = (kind, x, sub) => `<div class="set-row"><span class="main" style="display:block;min-width:0"><div>${esc(x.name)}</div><div class="sub">${sub}</div></span>
     <button class="capsule tint-fill" data-send="${kind}:${x.id}" ${s.busy ? 'disabled' : ''}>Send</button></div>`;
   el.innerHTML = sheetOpen('Send to ' + nameOf(l), `${closeBtn('sCancel')}<b>Send to ${esc(nameOf(l))}</b><span></span>`, `
-    ${data.plans.length ? `<div class="section">Plans</div><div class="group">${data.plans.map(p => row('plan', p, planSummary(p))).join('')}</div>` : ''}
+    ${data.plans.length ? `<div class="section">Plans</div><div class="group">${plansSorted().map(p => row('plan', p, planSummary(p))).join('')}</div>` : ''}
     ${data.workouts.length ? `<div class="section">Workouts</div><div class="group">${[...data.workouts].sort(byName).map(w => row('workout', w, plural(w.items.length, 'exercise'))).join('')}</div>` : ''}
     ${!data.plans.length && !data.workouts.length ? '<div class="group"><div class="empty">You have no workouts or plans yet. Make some in the Workouts tab.</div></div>' : ''}
     <div class="err">${s.err || ''}</div>`);
@@ -3684,7 +3856,7 @@ function giftHistoryHTML(l) {
     <div class="group"><button class="cell action" id="sendPick">${svg('<path d="M4 12l16-8-6 16-2-7-8-1z"/>', 18, 2)}Send a workout or plan</button></div>
     ${sent.length ? `<div class="group" style="margin-top:10px">${sent.map(g => `<div class="set-row"><span class="main" style="display:block;min-width:0"><div>${esc(g.name)}</div>
       <div class="sub">${g.kind === 'plan' ? 'Plan' : 'Workout'} · sent ${whenSent(g.u)}</div></span>
-      <span style="display:flex;align-items:center;gap:6px">${badge(g.status)}${g.status === 'pending' ? `<button class="circle" data-unsend="${g.id}" aria-label="Unsend ${esc(g.name)}" style="width:32px;height:32px;color:var(--label2)">${ICON_X}</button>` : ''}</span></div>`).join('')}</div>` : ''}
+      <span style="display:flex;align-items:center;gap:6px">${badge(g.status)}${g.status === 'pending' ? `<button class="circle" data-unsend="${esc(g.id)}" aria-label="Unsend ${esc(g.name)}" style="width:32px;height:32px;color:var(--label2)">${ICON_X}</button>` : ''}</span></div>`).join('')}</div>` : ''}
     ${got.length ? `<div class="footnote">From ${esc(nameOf(l))}: ${got.map(g => `${esc(g.name)} (${g.status === 'added' ? 'added' : 'declined'})`).join(', ')}.</div>` : ''}`;
 }
 function wireGiftHistory(l) {
@@ -3801,10 +3973,9 @@ function cleanLibEntry(docId, d) {
 // Remove your training from this phone (your cloud copy is untouched unless you deleted your account)
 async function wipeDevice(uid) {
   clearTimeout(saveSyncNow.t); saveSyncNow.t = null; cloud.sync = null;   // nothing may be written back after this
-  const keep = { units: data.settings.units, theme: data.settings.theme, weekStart: data.settings.weekStart, defaultSets: data.settings.defaultSets,
-    ...(data.settings.accent ? { accent: data.settings.accent } : {}) };
+  const keep = prefsOnly();
   try {
-    ['tt.v1', 'tt.owner', 'tt.rest', 'tt.lib', 'tt.sync.' + uid, 'tt.v1.' + uid].forEach(k => localStorage.removeItem(k));
+    ['tt.v1', 'tt.owner', 'tt.rest', 'tt.paused', 'tt.lib', 'tt.sync.' + uid, 'tt.v1.' + uid].forEach(k => localStorage.removeItem(k));
     Object.keys(localStorage).filter(k => k.startsWith(SKEY)).forEach(k => localStorage.removeItem(k));   // the sets, kept per month
     localStorage.setItem('tt.v1', JSON.stringify(migrate({ exercises: [], days: {}, sets: [], workouts: [], settings: keep })));
   } catch (e) {}
@@ -3893,7 +4064,7 @@ function sheetDeleteAccount(el) {
         : /network/.test(c) ? "You're offline. Connect to the internet and try again."
         : `Something went wrong (${c || e.message}). If some of your data was already removed, try again to finish.`;
       if (state.sheet === s) renderSheet();
-      if (cloud.user && !cloud.sync) startSync();
+      if (cloud.user) startSync();   // carry on syncing what's left (trying again finishes the job)
     }
   };
 }
@@ -3965,7 +4136,7 @@ function wireProfileBody(from) {
   const here = state.views[state.tab];
   if ($('seeW')) $('seeW').onclick = () => go('pWorkouts');
   app.querySelectorAll('[data-pw]').forEach(b => b.onclick = () => go('pWorkout', { pwDate: b.dataset.pw, pwBack: here }));
-  app.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => go('fEx', { friendEx: b.dataset.pe, fExBack: here, stat: 'e1rm' }));
+  app.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => go('fEx', { friendEx: b.dataset.pe, fExBack: here }));
 }
 
 function renderMe() {
@@ -4062,7 +4233,7 @@ function startLibrary() {
     try { localStorage.setItem('tt.lib', JSON.stringify(lib.shared)); } catch (e) {}
     lib.error = '';
     const v = state.views[state.tab];
-    if (!state.sheet && (v === 'lib' || v === 'eList' || v === 'picker') && !(document.activeElement && document.activeElement.tagName === 'INPUT')) bgRender();
+    if (v === 'lib' || v === 'eList' || v === 'picker') bgRender();
   }, e => { lib.error = isPerm(e) ? 'rules' : (e.code || e.message); });
   fb.getDoc(fb.doc(cloud.db, 'admins', me)).then(d => { lib.admin = d.exists(); }).catch(() => {});
 }
@@ -4104,30 +4275,39 @@ function removeFromLib(entry) {
 }
 const LIB_RULES_HELP = `<div class="err">The shared database needs updated Firebase rules. Open Firestore → Rules, paste the new rules from Claude and click Publish.</div>`;
 
-// Rows for database results. mode 'day' = adding to the selected day's workout.
-function libRowHTML(x, mode) {
+// Rows for database results. mode 'day' = adding to a day (k), in one of its workouts (g); 'list' = to your exercises.
+function libRowHTML(x, mode, k, g = OTHER) {
   const mine = mineFor(x);
-  const added = mode === 'day' ? (mine && dayOf(state.selected).items.some(i => i.exId === mine.id && i.w === OTHER)) : !!mine;
+  const added = mode === 'day' ? (mine && dayOf(k).items.some(i => i.exId === mine.id && i.w === g)) : !!mine;
   const armed = state.pending === 'libdel:' + x.id;
   const lead = state.libEdit && canDeleteLib(x) ? `<span class="del-dot" data-libdel="${x.id}" role="button" aria-label="Remove ${esc(x.name)} from the database">−</span>` : '';
-  return `<button class="cell ${armed ? 'armed' : ''}" data-lib="${x.id}">${lead}<span class="main"><div>${armed ? 'Tap − again to remove' : esc(x.name)}</div>${libSub(x) ? `<div class="sub">${libSub(x)}</div>` : ''}</span>
+  return `<button class="cell ${armed ? 'armed' : ''}" ${added && mode === 'day' && !state.libEdit ? 'disabled' : ''} data-lib="${x.id}">${lead}<span class="main"><div>${armed ? 'Tap − again to remove' : esc(x.name)}</div>${libSub(x) ? `<div class="sub">${libSub(x)}</div>` : ''}</span>
     ${state.libEdit ? '' : added ? `<span class="detail">${mode === 'day' ? 'Added' : 'In your list'}</span>` : `<span class="add-dot" aria-hidden="true">${svg('<path d="M12 5v14M5 12h14"/>', 16, 2.6)}</span>`}</button>`;
 }
-function wireLibRows(root, mode, after) {
+// pick(exId): what a tap does with the exercise (none: it's only copied to your list); after(): draw the rows again
+function wireLibRows(root, after, pick) {
   root.querySelectorAll('[data-libdel]').forEach(b => b.onclick = ev => {
     ev.stopPropagation();
     const x = libById(b.dataset.libdel); if (!x) return;
-    if (state.pending !== 'libdel:' + x.id) { haptic('warn'); state.pending = 'libdel:' + x.id; return after(); }
+    if (state.pending !== 'libdel:' + x.id) return arm('libdel:' + x.id, after);
     state.pending = null; removeFromLib(x); after();
   });
   root.querySelectorAll('[data-lib]').forEach(b => b.onclick = () => {
     const x = libById(b.dataset.lib); if (!x || state.libEdit) return;
     const id = addFromLib(x);
-    if (mode === 'day') return addExerciseToDay(id);
+    if (pick) return pick(id);
     after();
   });
 }
 
+// The database's results for a search (the database page, and the sheet over the exercise screen)
+function drawLibrary(box, query, { mode, k, g, redraw, pick }) {
+  const list = libSearch(query), q = query.trim();
+  box.innerHTML = list.length
+    ? `<div class="group">${list.map(x => libRowHTML(x, mode, k, g)).join('')}</div><div class="footnote">${plural(list.length, 'exercise')}${lib.shared.length ? ` · ${lib.shared.length} shared by people using the app` : ''}. Tap one to add it to your exercises.</div>`
+    : `<div class="group"><div class="empty">Nothing matches${q ? ` “${esc(q)}”` : ''}. Create your own above.</div></div>`;
+  wireLibRows(box, redraw, pick);
+}
 function renderLibrary() {
   const mode = state.libBack === 'picker' ? 'day' : 'list';
   const f = state.libFilter = state.libFilter || { q: '' };
@@ -4144,18 +4324,14 @@ function renderLibrary() {
   const q = $('lq'); q.value = f.q;
   const draw = () => {
     f.q = q.value;
-    const list = libSearch(f.q);
-    $('libRes').innerHTML = list.length
-      ? `<div class="group">${list.map(x => libRowHTML(x, mode)).join('')}</div><div class="footnote">${plural(list.length, 'exercise')}${lib.shared.length ? ` · ${lib.shared.length} shared by people using the app` : ''}. Tap one to add it to your exercises.</div>`
-      : `<div class="group"><div class="empty">Nothing matches${f.q.trim() ? ` “${esc(f.q.trim())}”` : ''}. Create your own above.</div></div>`;
-    wireLibRows($('libRes'), mode, draw);
+    drawLibrary($('libRes'), f.q, { mode, k: state.selected, g: OTHER, redraw: draw, pick: mode === 'day' ? addExerciseToDay : null });
   };
   q.oninput = draw;
   draw();
   $('back').onclick = () => { state.libEdit = false; go(backOf('lib')); };
   if ($('libEdit')) $('libEdit').onclick = () => { state.libEdit = !state.libEdit; state.pending = null; render(); };
   $('libNew').onclick = () => openSheet({ type: 'exForm', exId: null, name: f.q.trim(),
-    onSave: id => mode === 'day' ? addExerciseToDay(id) : go('eDetail', { detailExId: id, stat: 'e1rm' }) });
+    onSave: id => mode === 'day' ? addExerciseToDay(id) : go('eDetail', { detailExId: id }) });
 }
 
 // A friend's exercise: same graph and history as your own, read-only
@@ -4183,10 +4359,11 @@ function renderFriendExercise() {
     <header class="nav">${backBtn('Back')}</header>
     <div class="eyebrow">${esc(nameOf(l))}</div>
     <div class="large-title">${esc(ex.name)}</div>
-    ${cached ? (state.statSrc = cached.sets, progressHTML(ex.id) + historyHTML(ex.id)) : SKELETON}`;
-  $('back').onclick = () => go(backOf('fEx'));
+    ${cached ? (state.statSrc = cached.sets, progressHTML(ex.id) + historyHTML(ex.id)) : state.fExErr === key ? `<div class="group"><div class="empty">Couldn't load this exercise.</div></div>` : SKELETON}`;
+  $('back').onclick = () => { state.fExErr = null; go(backOf('fEx')); };
   if (cached) { wireProgress(ex.id); state.statSrc = null; }
-  else loadFriendExercise(o, ex.id).then(() => { if (state.views.friends === 'fEx') bgRender(); }).catch(() => {});
+  else if (state.fExErr !== key) loadFriendExercise(o, ex.id).then(() => { if (state.views.friends === 'fEx') bgRender(); })
+    .catch(() => { state.fExErr = key; if (state.views.friends === 'fEx') bgRender(); });
 }
 
 /* Sheet: add a friend by code */
@@ -4444,7 +4621,7 @@ function renderSheet() {
   pullSync();
   el.dataset.type = state.sheet.type;
   ({ exForm: sheetExForm, addToWorkout: sheetAddToWorkout, setCount: sheetSetCount, duration: sheetDuration, signin: sheetSignin,
-     note: sheetNote, planDay: sheetPlanDay, planStart: sheetPlanStart, move: sheetMove, sendTo: sheetSendTo, sendPick: sheetSendPick, gift: sheetGift, signout: sheetSignOut, deleteAccount: sheetDeleteAccount,
+     note: sheetNote, addEx: sheetAddEx, planDay: sheetPlanDay, planStart: sheetPlanStart, move: sheetMove, sendTo: sheetSendTo, sendPick: sheetSendPick, gift: sheetGift, signout: sheetSignOut, deleteAccount: sheetDeleteAccount,
      addFriend: sheetAddFriend, acceptFriend: sheetAcceptFriend })[state.sheet.type](el);
   if (prev) {
     const sh = el.querySelector('.sheet'), bd = el.querySelector('.backdrop');
@@ -4474,13 +4651,15 @@ function sheetExForm(el) {
   const title = ex ? 'Edit Exercise' : 'New Exercise';
   el.innerHTML = sheetOpen(title,
     `${closeBtn('sCancel')}<b>${title}</b>${okBtn('sSave')}`,
-    `<div class="group"><input class="field-input" id="fName" placeholder="Name" autocomplete="off"></div>
+    `<div class="group"><input class="field-input" id="fName" placeholder="Name" autocomplete="off" maxlength="60"></div>
+     <div class="err" id="fErr"></div>
      <div class="section">Instructions <span class="opt">· optional</span></div>
-     <div class="group"><textarea class="field-input" id="fInstr" rows="4" placeholder="Setup, cues, things to remember…"></textarea></div>
+     <div class="group"><textarea class="field-input" id="fInstr" rows="4" maxlength="2000" placeholder="Setup, cues, things to remember…"></textarea></div>
      <div class="section">Note <span class="opt">· shows when you log it</span></div>
      <div class="group"><textarea class="field-input" id="fNote" rows="2" maxlength="${NOTE_MAX}" placeholder="E.g. seat on 4"></textarea></div>
      <div class="section">Video <span class="opt">· optional</span></div>
      <div class="group"><input class="field-input" id="fVideo" inputmode="url" autocomplete="off" placeholder="YouTube link"></div>
+     <div class="err" id="fErrV"></div>
      <div class="section">Exercise database</div>
      ${fromDb ? `<div class="group"><div class="empty">From the exercise database. Your notes, video and changes stay private to you.</div></div>`
       : cloud.user ? `<div class="group"><label class="set-row"><span class="lbl">${s.sharedOwn ? 'Shared in the database' : 'Add to the database'}</span>
@@ -4488,34 +4667,33 @@ function sheetExForm(el) {
         <div class="footnote" id="fShareNote">${dupe && !s.sharedOwn ? `“${esc(dupe.name)}” is already in the database. Pick it from there instead, or keep this one private.`
           : 'Everyone using the app can find and add it (your instructions, note and video stay private). Leave it off for your own variations, like “Bench press, 2 s pause”.'}</div>`
       : `<div class="group"><div class="empty">Sign in to share exercises with the database. This one stays private.</div></div>`}
-     <div class="err" id="fErr"></div>
      ${ex ? `<div class="group" style="margin-top:28px"><button class="cell destructive" id="sDel">Delete Exercise</button></div>` : ''}`);
   const fName = $('fName'), fInstr = $('fInstr'), fVideo = $('fVideo'), fNote = $('fNote');
   fName.value = s.name; fInstr.value = s.instructions; fVideo.value = s.video; fNote.value = s.note;
   fNote.oninput = () => s.note = fNote.value;
   fName.oninput = () => {
     const before = !!(s.name.trim() && libByName(s.name)), now = !!(fName.value.trim() && libByName(fName.value));
-    s.name = fName.value;
+    s.name = fName.value; $('fErr').textContent = '';
     if (before !== now && !fromDb) { if (now) s.share = s.sharedOwn; renderSheet(); const f = $('fName'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
   };
   if ($('fShare')) $('fShare').onchange = e => { s.share = e.target.checked; };
   fInstr.oninput = () => s.instructions = fInstr.value;
-  fVideo.oninput = () => s.video = fVideo.value;
+  fVideo.oninput = () => { s.video = fVideo.value; $('fErrV').textContent = ''; };
   if (!ex && !s.name) setTimeout(() => fName.focus(), 50);
 
-  $('sCancel').onclick = () => closeSheet();
+  $('sCancel').onclick = () => (s.back ? openSheet(s.back) : closeSheet());   // back to the sheet it was opened from
   $('sSave').onclick = () => {
     const name = s.name.trim();
-    const err = $('fErr');
-    if (!name) { err.textContent = 'Give the exercise a name.'; return; }
-    if (data.exercises.some(e => e.name.toLowerCase() === name.toLowerCase() && e.id !== s.exId)) { err.textContent = 'An exercise with that name already exists.'; return; }
+    if (!name) return formError('fErr', 'Give the exercise a name.', fName);
+    if (data.exercises.some(e => e.name.toLowerCase() === name.toLowerCase() && e.id !== s.exId)) return formError('fErr', 'An exercise with that name already exists.', fName);
     const video = s.video.trim();
-    if (video && !ytId(video)) { err.textContent = "That doesn't look like a YouTube link."; return; }
+    if (video && !ytId(video)) return formError('fErrV', "That doesn't look like a YouTube link.", fVideo);
     const track = ex ? cleanTrack(ex.track) : ['weight', 'reps'];   // weight × reps is the only kind for now
     const sharing = cloud.user && !fromDb && s.share && !(dupe && !s.sharedOwn);
-    let id = s.exId;
+    const old = s.exId && exById(s.exId);   // (as it is now: sync may have replaced it since the form was drawn)
+    let id = old && s.exId;
     const fields = { name, track, instructions: s.instructions.trim(), video };   // muscle group and equipment stay as they are
-    if (ex) Object.assign(ex, fields);
+    if (old) Object.assign(old, fields);
     else { id = uid(); data.exercises.push({ id, ...fields, muscle: '', equip: '' }); }
     const rec = exById(id), note = s.note.trim().slice(0, NOTE_MAX);
     if (note) rec.note = note; else delete rec.note;
@@ -4553,15 +4731,15 @@ function sheetNote(el) {
   const s = state.sheet, ex = exById(s.exId);
   if (!ex) { closeSheet(); return; }
   if (s.text === undefined) s.text = ex.note || '';
-  el.innerHTML = sheetOpen('Note', `${closeBtn('sCancel')}<b>Note</b>${okBtn('sSave', 'Save note')}`, `
-    <div class="finish-sub" style="margin:0 8px 12px">${esc(ex.name)} · shows every time you do it</div>
-    <div class="group"><textarea class="field-input" id="nText" rows="4" maxlength="${NOTE_MAX}" placeholder="E.g. seat on 4, grip just outside the rings"></textarea></div>
+  el.innerHTML = sheetOpen('Note', `${closeBtn('sCancel')}<b class="one">${esc(ex.name)}</b>${okBtn('sSave', 'Save note')}`, `
+    <div class="group"><textarea class="field-input" id="nText" rows="4" maxlength="${NOTE_MAX}" placeholder="e.g. seat on 4"></textarea></div>
+    <div class="footnote">Only you can see this. It isn't sent with workouts or plans.</div>
     ${ex.note ? `<button class="btn-tinted" id="nDel" style="color:var(--red);background:var(--red-soft)">Delete note</button>` : ''}`);
   const t = $('nText');
   t.value = s.text;
   t.oninput = () => { s.text = t.value; };
   t.focus(); t.setSelectionRange(t.value.length, t.value.length);   // straight away, so the iPhone keyboard comes up
-  const done = text => { const v = text.trim().slice(0, NOTE_MAX); if (v) ex.note = v; else delete ex.note; save(); closeSheet(); render(); };
+  const done = text => { const v = text.trim().slice(0, NOTE_MAX); const e = exById(s.exId); if (e) { if (v) e.note = v; else delete e.note; save(); } closeSheet(); render(); };
   $('sCancel').onclick = () => closeSheet();
   $('sSave').onclick = () => done(s.text);
   if ($('nDel')) $('nDel').onclick = () => done('');
@@ -4601,7 +4779,7 @@ function sheetAddToWorkout(el) {
         : cell({ attrs: `data-id="${e.id}"`, main: esc(e.name) })).join('')}</div>` : ''}`;
     $('sres').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { s.exId = b.dataset.id; s.step = 'sets'; renderSheet(); });
     $('sres').querySelector('[data-new]').onclick = () => openSheet({
-      type: 'exForm', exId: null, name: q.value.trim(),
+      type: 'exForm', exId: null, name: q.value.trim(), back: s,
       onSave: id => { state.sheet = { type: 'addToWorkout', step: 'sets', exId: id, q: '' }; render(); },
     });
   };
@@ -4692,11 +4870,11 @@ requestAnimationFrame(() => {
 });
 // When the app is put away: anything not yet written or sent goes now (iOS may close it without warning after this)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { checkNewDay(); if (cloud.retryT) pushChanges(); return; }
+  if (document.visibilityState === 'visible') { checkNewDay(); if (cloud.retryT) resumeSync(); return; }
   if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = null; pushChanges(); }
   saveSyncNow();
 });
-try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); if (!state.sheet) bgRender(); }); } catch (e) {}
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); bgRender(); }); } catch (e) {}
 /* The keyboard: while you type, the tab bar (and the rest pill and page dots) step away like in iPhone apps, instead of riding on
    top of the keyboard. Focus on a text field is the signal. When it goes away inside a sheet, the page behind is put back. */
 const typingField = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !el.readOnly && !['checkbox', 'radio', 'file', 'date', 'button'].includes(el.type)));

@@ -13,7 +13,7 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 
 - Repo: `lukaslundmark1/Workout-Tracker`, branch `main`. The web app's files are at the root. Pushing to `main` deploys it.
 - Live site (GitHub Pages): https://lukaslundmark1.github.io/Workout-Tracker/
-- Current version: **v0.37** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
+- Current version: **v0.38** (`APP_VERSION` in app.js). Bump it for every release Lukas will notice.
 - Firebase project `workout-tracker-705ae`, free Spark plan. Auth is Google + email/password; Firestore is in europe-north1. Lukas changes console settings himself. Tell him exactly what to click.
 
 ## How Lukas works (important)
@@ -76,8 +76,9 @@ A workout tracker and planner for **Lukas** (the owner), his girlfriend and frie
 - **Same results in both apps:** rules the web app shares with β (PRs, suggestions, the plan schedule, timers, anything that saves data) must give exactly the same results. β's own test cases are run against app.js by `dev/test-shared.py`; add to it when you port more. Both apps read and write the same Firestore documents and backups (DECISIONS → Fully native app: accounts and sync): never change the format in a way that breaks either one. β's extra fields (`w`, `moved`, `away`, `sessions`, `v`) must survive a round trip through the web app.
 - **Logged sets:** always look them up through the index: `setsOf(exId, day)`, `setsOn(day)`, `hasSets(day)`, `exSets(exId)`, `exDates(exId)`, `prevDateOf(exId, day)`. Never filter `data.sets` in screen code. Add sets with `data.sets.push(...)`. Remove sets by assigning a new array (`data.sets = data.sets.filter(...)`). Never splice or reorder in place. Editing weight or reps of an existing set in place is fine.
 - **Saving:** call `save()` after changing data. It saves on the phone and schedules a cloud sync.
+- **Sync must never delete by mistake:** a record missing on this device counts as deleted by you, so what was last synced (`tt.sync.<uid>`) may only be used when this device's data belongs to that account and loaded whole (`claimLocalData`, `loadedWhole`). Run `test-sync.py` after touching any of it.
 - **Storage format:** `tt.v1` holds everything except sets (`sets: []` plus `setMonths`). Each month's sets live in `tt.v1s.YYYY-MM`. Old saves with sets inside tt.v1 still load. Don't break either format: people's training data is on their phones.
-- **Background redraws:** anything that redraws because of sync, sign-in or friends must call `bgRender()`, not `render()`. It waits until no finger is on the screen and nothing is scrolling or animating.
+- **Background redraws:** anything that redraws because of sync, sign-in or friends must call `bgRender()`, not `render()`. It waits until no finger is on the screen, nothing is scrolling, animating or being typed, and no sheet is open (so callers don't check that themselves).
 - **Plan schedule:** it's cached by a fingerprint of what it reads (`schedSigNow`). If you make `planSchedule()` depend on something new, add that to the fingerprint.
 - **Outside data:** anything from friends, the shared database, received gifts or imported backups goes through the `clean*` sanitizers, and all text shown is passed through `esc()`. If you add an outside service, it must be allowed in the CSP.
 - **Editing app.js:** make targeted edits. Never do wide cut ranges or blind regex renames. One over-wide edit deleted helper functions and crashed the Plans tab (v0.21), and a rename once changed text in the UI.
@@ -95,7 +96,7 @@ Before every push:
 1. `node --check app.js` and `node dev/scan.js` (lists undeclared or unused names).
 2. `python3 build.py`
 3. Serve the repo (`python3 -m http.server 8765`) and run `python3 dev/crawl.py`. It opens every screen and sheet in light and dark mode. The only expected output is `log redirected to day`.
-4. Run `dev/test-shared.py` (rules shared with β) and the scenario tests that match the change: `test-numpad.py`, `test-schedule.py`, `test-send.py` (needs the mock server on 8767, see dev/README), `test-gestures.py`, `test-motion.py`, `test-swipe.py`.
+4. Run `dev/test-shared.py` (rules shared with β) and the scenario tests that match the change: `test-numpad.py`, `test-schedule.py`, `test-day.py`, `test-send.py` and `test-sync.py` (these two need the mock server on 8767, see dev/README), `test-gestures.py`, `test-motion.py`, `test-swipe.py`.
 5. For refactors, serve the previous version (`git show HEAD:app.js` etc. into a temp folder) on another port and run `python3 dev/difftest.py OLD_PORT 8765`. It compares every screen with the same data. `dev/perf.py` measures speed and `dev/fuzz-schedule.py` stress-tests plan scheduling.
 6. Take screenshots (`dev/screenshots.py`) and actually look at them, in light and dark.
 

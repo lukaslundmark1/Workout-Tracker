@@ -1,6 +1,6 @@
 # Handoff: make the web app match Training β
 
-Updated 2026-12-23 after **v0.37**. **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
+Updated 2026-12-24 after **v0.38** (live). **All five agreed steps are done and live** (v0.31 → v0.35), plus v0.35.1 (backups
 keep β's extras in both apps). Nothing from the list is open; the next session starts from Lukas's feedback (see the end). Read `../CLAUDE.md` first (how Lukas works,
 the web app's rules and tests), then this file. The "Fully native app" entries in `DECISIONS.md` say why β works the way it
 does; `../ios-native/HANDOFF.md` has β's code map and look rules. **β's code is the reference** (when docs and code disagree,
@@ -42,6 +42,13 @@ His rules for this work:
 - **v0.37 (2026-12-23):** the pink theme, like β (Settings → Color; DECISIONS → "Pink theme"). Live (Lukas said push);
   not heard yet how it looks on her phone. His girlfriend uses the web app, so for this it matters more than β. All tests pass; blue is
   pixel-identical to v0.36 on 17 of 18 screens (Settings has the new row). Not seen in pink: friends screens while signed in.
+- **v0.38 (2026-12-24, live: Lukas said push before trying it, for the sync fix; not heard yet how it feels):** Swap, Delete workout, add into a workout, β's dragging, smaller differences, and a
+  round of sync fixes, one of which could empty an account (DECISIONS → "Web app: Swap, Delete workout, …"). Tested: every dev script,
+  test-day in WebKit too, sync also against the real SDK in the emulators, screenshots in dark, light and pink. Not checked: a real
+  iPhone, the friends screens on screen, Android.
+- **Still different from β on purpose:** on a day opened from History there's no History button or Finish (one screen per depth); Today's
+  Add is a page, not a half-height sheet; no video linking and no sample training; the web keeps Google sign-in, Erase, the shared
+  exercise database and embedded videos, which β doesn't have. New editors don't open the keyboard by themselves.
 - **Colours:** on a filled `--tint` / `--green` / `--today` use `var(--on-tint)`, not `#fff`; today's date is `--today`, not `--red`.
   No fixed colours in screens, and the pink block stays last in the CSS.
 - The list below is done. What's left is only what the web can't do (next section).
@@ -203,5 +210,5 @@ inline confirm.
   background); shut it down afterwards.
 
 ## A prompt to start the next session
-> Read CLAUDE.md and docs/WEB-HANDOFF.md. The web app now matches Training β as far as the agreed list goes (v0.35.1 is live).
-> Ask Lukas how v0.35 feels on his iPhone and fix what he reports, one small release at a time, letting him try each locally first.
+> Read CLAUDE.md and docs/WEB-HANDOFF.md. The web app now matches Training β as far as the agreed list goes (v0.38).
+> Ask Lukas how v0.38 feels on his iPhone and fix what he reports, one small release at a time, letting him try each locally first.
